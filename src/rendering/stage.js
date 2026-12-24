@@ -1,0 +1,78 @@
+// Scène Three.js : moteur de rendu, éclairage, ombres, brouillard, profils
+// graphiques et résolution dynamique.
+import * as THREE from '../three.js';
+import { QUALITY, QUALITY_ORDER } from './quality.js';
+import { createSky, PALETTES } from './sky.js';
+
+export function createStage(canvas) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(0xcfe6f3, 110, 420);
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.5, 1200);
+
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x9a6a48, 1.9); scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xffffff, 2.4); scene.add(sun, sun.target);
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -46, right: 46, top: 46, bottom: -46, near: 1, far: 220 });
+  sun.shadow.bias = -0.0015; sun.shadow.normalBias = 0.6;
+  const sunDir = new THREE.Vector3(0.35, 0.82, 0.3).normalize();
+
+  const sky = createSky(); scene.add(sky.mesh);
+
+  const stage = {
+    renderer, scene, camera, sky, sun, sunDir, hemi,
+    qualityName: 'medium', quality: QUALITY.medium, palette: PALETTES.day,
+    scale: 1, dynRes: true, fps: 60, _acc: 0, _frames: 0, _lowT: 0, onAutoDowngrade: null, auto: false,
+
+    setPalette(p) {
+      stage.palette = p;
+      scene.fog.color.set(p.fog); sky.setPalette(p);
+      hemi.color.set(p.hemiSky); hemi.groundColor.set(p.hemiGround); hemi.intensity = p.hemiInt;
+      sun.color.set(p.sun); sun.intensity = p.sunInt; sunDir.set(...p.sunDir).normalize();
+    },
+    setQuality(name) {
+      stage.qualityName = name; stage.quality = QUALITY[name]; stage.scale = 1; stage._lowT = 0;
+      renderer.shadowMap.enabled = stage.quality.shadows; sun.castShadow = stage.quality.shadows;
+      scene.traverse(o => { if (o.material && !o.material.isShaderMaterial) o.material.needsUpdate = true; });
+      sky.setQuality(stage.quality); stage.resize();
+    },
+    resize() {
+      const w = window.innerWidth, h = window.innerHeight;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, stage.quality.pr) * stage.scale);
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h; stage.baseFov = w < h ? 76 : 58; camera.updateProjectionMatrix();
+    },
+    // Résolution dynamique : vise 60 images/s, ne descend jamais sous 50 % de l'échelle du profil.
+    // En mode automatique, un profil trop lourd est abaissé après quelques secondes.
+    tick(dt) {
+      stage._acc += dt; stage._frames++;
+      if (stage._acc < 0.75) return;
+      stage.fps = stage._frames / stage._acc; stage._acc = 0; stage._frames = 0;
+      if (!stage.dynRes) return;
+      let s = stage.scale;
+      if (stage.fps < 50) s = Math.max(0.5, s - 0.1); else if (stage.fps > 57) s = Math.min(1, s + 0.05);
+      if (s !== stage.scale) { stage.scale = s; stage.resize(); }
+      stage._lowT = stage.fps < 30 && stage.scale <= 0.5 ? stage._lowT + 1 : 0;
+      if (stage.auto && stage._lowT >= 4) {
+        const i = QUALITY_ORDER.indexOf(stage.qualityName);
+        if (i > 0 && stage.onAutoDowngrade) stage.onAutoDowngrade(QUALITY_ORDER[i - 1]);
+        stage._lowT = 0;
+      }
+    },
+    followSun(x, z) {
+      sun.target.position.set(x, 0, z); sun.position.set(x + sunDir.x * 90, sunDir.y * 90, z + sunDir.z * 90);
+    },
+    render(t) { sky.update(t, camera); renderer.render(scene, camera); },
+  };
+  window.addEventListener('resize', () => stage.resize());
+  return stage;
+}
+
+export function disposeTree(obj) {
+  obj.traverse(o => {
+    if (o.geometry) o.geometry.dispose();
+    const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { if (x.map && !x.map.userData.shared) x.map.dispose(); x.dispose(); });
+  });
+  if (obj.parent) obj.parent.remove(obj);
+}

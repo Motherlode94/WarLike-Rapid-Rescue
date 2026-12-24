@@ -1,0 +1,139 @@
+// Boucle de jeu et gestion des états (menu, partie, pause, fin). Assemble la
+// simulation pure (core/sim.js) et les vues.
+import { CFG, VERSION, OBJECTIVE } from './config.js';
+import { createSim, stepSim } from './sim.js';
+import { computeResult } from '../missions/mission.js';
+import { createStage, disposeTree } from '../rendering/stage.js';
+import { defaultQuality } from '../rendering/quality.js';
+import { PALETTES } from '../rendering/sky.js';
+import { createFollowCamera } from '../rendering/camera.js';
+import { createWater } from '../water/water.js';
+import { createFx } from '../water/fx.js';
+import { createBoatView } from '../boat/boatView.js';
+import { createSurvivorViews } from '../rescue/survivorView.js';
+import { createTowView } from '../towing/towView.js';
+import { buildCanyon } from '../world/canyonView.js';
+import { buildProps } from '../world/propsView.js';
+import { buildZones } from '../world/zoneView.js';
+import { createInput } from '../input/input.js';
+import { createAudio } from '../audio/audio.js';
+import { loadSave, storeSave } from '../save/save.js';
+import { createHud } from '../ui/hud.js';
+import { createMenus } from '../ui/menus.js';
+
+export function startGame() {
+  const save = loadSave();
+  const stage = createStage(document.getElementById('c'));
+  const { scene } = stage;
+  const water = createWater(scene), fx = createFx(scene), boatView = createBoatView(scene), tow = createTowView(scene);
+  const cam = createFollowCamera(stage.camera), audio = createAudio(), hud = createHud();
+
+  let state = 'menu', mode = 'classic', seed = CFG.CLASSIC_SEED, sim = null, t = 0, autoQuality = defaultQuality();
+  let worldSeed = null, worldQuality = null, canyon = null, props = null, zones = null, survivors = null;
+
+  const input = createInput(() => { if (state === 'play') pause(); else if (state === 'pause') resume(); });
+  const persist = () => menus.setStorageWarning(!storeSave(save));
+
+  function qualityName() { return save.settings.quality === 'auto' ? autoQuality : save.settings.quality; }
+  function applyQuality() {
+    stage.auto = save.settings.quality === 'auto';
+    stage.setQuality(qualityName()); water.setQuality(stage.quality); fx.setQuality(stage.quality);
+    if (sim) buildWorld(true);
+  }
+  stage.onAutoDowngrade = name => { autoQuality = name; applyQuality(); hud.toast('Qualité graphique réduite pour rester fluide'); };
+
+  // Construit (ou réutilise) le décor du parcours courant, puis relance la simulation.
+  function buildWorld(keepSim) {
+    if (!keepSim) sim = createSim(seed);
+    if (worldSeed !== seed || worldQuality !== stage.qualityName) {
+      for (const g of [canyon, props, zones && zones.group]) if (g) disposeTree(g);
+      const palette = seed === CFG.CLASSIC_SEED || seed % 2 ? PALETTES.day : PALETTES.golden;
+      stage.setPalette(palette); water.setTrack(sim.track); water.setPalette(palette, scene.fog);
+      canyon = buildCanyon(sim.track, stage.quality); props = buildProps(sim.world, sim.track); zones = buildZones(sim.world);
+      scene.add(canyon, props, zones.group); fx.setObstacles(sim.world.obstacles);
+      worldSeed = seed; worldQuality = stage.qualityName;
+      hud.setMidTick(sim.track.midZ / (sim.track.endZ + CFG.ZONE_R_END));
+    }
+    if (!keepSim || !survivors) { if (survivors) survivors.dispose(); survivors = createSurvivorViews(scene, sim); fx.reset(); cam.snap(sim.boat); }
+  }
+
+  function play(newMode) {
+    audio.unlock(); mode = newMode;
+    seed = mode === 'classic' ? CFG.CLASSIC_SEED : 1 + Math.floor(Math.random() * 99998);
+    if (seed === CFG.CLASSIC_SEED && mode === 'random') seed++;
+    begin();
+  }
+  function begin() {
+    buildWorld(false); state = 'play';
+    menus.hide(); hud.show(true); input.setMode(save.settings.controls); input.show(true);
+    hud.toast(`Sauvez au moins ${OBJECTIVE} naufragés et rejoignez l'arrivée`);
+  }
+  function pause() { state = 'pause'; input.show(false); menus.show('pause'); }
+  function resume() { state = 'play'; menus.hide(); input.setMode(save.settings.controls); input.show(true); last = performance.now(); }
+  function quit() { state = 'menu'; hud.show(false); input.show(false); menus.setBest(save.best); menus.show('menu'); }
+  function finish() {
+    state = 'end'; input.show(false);
+    const r = computeResult(sim), key = mode === 'classic' ? 'classic' : 'random', record = r.score > save.best[key];
+    if (record) save.best[key] = r.score;
+    save.runs++; persist();
+    audio.sfx(r.sunk ? 'sunk' : r.success ? 'win' : 'unload');
+    const label = mode === 'classic' ? 'Canyon classique' : `Parcours n° ${seed}`;
+    setTimeout(() => { if (state === 'end') menus.showEnd(r, `${label}${record && r.score > 0 ? ' — nouveau record !' : save.best[key] ? ' — record : ' + save.best[key] : ''}`); }, r.sunk ? 1400 : 300);
+  }
+
+  const menus = createMenus(save, {
+    onPlay: play, onResume: resume, onRestart: () => { audio.unlock(); begin(); }, onQuit: quit,
+    onSetting(key) {
+      if (key === 'quality') applyQuality();
+      else if (key === 'controls') input.setMode(save.settings.controls);
+      else if (key === 'volume') audio.setVolume(save.settings.volume);
+      persist();
+    },
+  });
+
+  function handleEvents() {
+    for (const e of sim.events) {
+      if (e.type === 'pickup') { audio.sfx('pickup'); hud.toast(e.towed ? 'Naufragé remorqué sur une bouée' : 'Naufragé à bord'); fx.splash(sim.survivors[e.id].fromX, sim.survivors[e.id].fromZ, 10, 3); }
+      else if (e.type === 'hit') { audio.sfx('hit'); hud.flash(); fx.splash(e.x, e.z, 22, 5); try { navigator.vibrate && navigator.vibrate(60); } catch (_) {} }
+      else if (e.type === 'bump') { audio.sfx('bump'); fx.splash(e.x, e.z, 6, 2.5); }
+      else if (e.type === 'lost') { audio.sfx('lost'); hud.toast('Un naufragé a lâché sa bouée : retournez le chercher'); fx.splash(e.x, e.z, 14, 4); }
+      else if (e.type === 'unload') { audio.sfx('unload'); hud.toast(`${e.n} naufragé${e.n > 1 ? 's' : ''} en sécurité`); }
+      else if (e.type === 'repair') { audio.sfx('repair'); hud.toast('Poste de secours : coque réparée'); }
+    }
+  }
+
+  // Les tests peuvent remplacer l'entrée du joueur : window.__rr.override = { thr, steer } ou une fonction (sim) => entrée.
+  const hook = window.__rr = { VERSION, stage, save, override: null, timeScale: 1, get sim() { return sim; }, get state() { return state; }, play, quit, pause, resume };
+
+  let last = performance.now();
+  function frame(now) {
+    const raw = Math.min(0.05, (now - last) / 1000); last = now;
+    const dt = raw * hook.timeScale;
+    if (state === 'play') {
+      const steps = Math.max(1, Math.round(hook.timeScale));
+      for (let i = 0; i < steps && state === 'play'; i++) {
+        const inp = hook.override ? (typeof hook.override === 'function' ? hook.override(sim) : hook.override) : input.read();
+        stepSim(sim, inp, dt / steps); handleEvents();
+        if (sim.state === 'done' || sim.state === 'sunk') finish();
+      }
+    }
+    if (state !== 'pause') {
+      t += raw;
+      const b = sim.boat, running = state === 'play';
+      boatView.update(b, t, raw, running); survivors.update(b, boatView, t, raw); tow.update(sim, boatView);
+      fx.update(b, t, raw, running); zones.update(t); water.update(t, b.x, b.z);
+      cam.update(b, sim.track, save.settings.camera, stage.baseFov, raw); stage.followSun(b.x, b.z);
+      if (running) hud.update(sim, raw);
+      audio.engine(b.vf, b.thr, running);
+    } else audio.engine(0, 0, false);
+    stage.tick(raw); stage.render(t);
+    requestAnimationFrame(frame);
+  }
+
+  document.getElementById('pauseBtn').addEventListener('click', () => { if (state === 'play') pause(); });
+  audio.setVolume(save.settings.volume);
+  applyQuality(); buildWorld(false);
+  menus.setBest(save.best); menus.show('menu');
+  document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') pause(); });
+  requestAnimationFrame(frame);
+}

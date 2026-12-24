@@ -1,0 +1,58 @@
+// Pilote automatique utilisé par les tests de certification : il vise les naufragés
+// et les zones sûres en évitant parois et obstacles par lancer de rayons.
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+
+export function botInput(sim, mem) {
+  const b = sim.boat, t = sim.track;
+  let tz = b.z - 16, tx = t.cx(tz);
+  let target = null;
+  for (const s of sim.survivors) {
+    if (s.state !== 'water' || s.cd > 0) continue;
+    if (s.z < b.z - 3 && s.z > b.z - 50 && (!target || s.z > target.z)) target = s;
+  }
+  if (target) { tx = target.x; tz = target.z; }
+  for (const zn of sim.world.zones) if (zn.z < b.z + 4 && zn.z > b.z - 45 && !target) { tx = zn.x; tz = zn.z; }
+
+  const want = Math.atan2(-(tx - b.x), -(tz - b.z));
+  let best = want, bestK = 0, bestCost = Infinity;
+  for (let k = -9; k <= 9; k++) {
+    const h = want + k * 0.13, fx = -Math.sin(h), fz = -Math.cos(h);
+    let cost = Math.abs(k) + Math.abs(k - (mem.k || 0)) * 0.6;
+    for (let d = 2; d <= 24; d += 1.5) {
+      const x = b.x + fx * d, z = b.z + fz * d;
+      if (Math.abs(x - t.cx(z)) > t.hw(z) - 2.6) { cost += 120 / d; break; }
+      let blocked = false;
+      for (const o of sim.world.circles) if (Math.hypot(o.x - x, o.z - z) < o.r + 2.7) { blocked = true; break; }
+      if (blocked) { cost += 400 / d; break; }
+    }
+    if (cost < bestCost) { bestCost = cost; best = h; bestK = k; }
+  }
+  mem.k = bestK;
+  // Dégagement si le bateau reste bloqué : recul bref, puis retour vers l'axe de la rivière.
+  mem.t = (mem.t || 0) + 1;
+  if (mem.t % 40 === 0) {
+    if (!(mem.stuck > 0) && !(mem.cool > 0) && Math.hypot(b.x - (mem.x || 0), b.z - (mem.z || 0)) < 1.2) { mem.stuck = 150; mem.cool = 240; }
+    mem.x = b.x; mem.z = b.z;
+  }
+  if (mem.cool > 0) mem.cool--;
+  if (mem.stuck > 0) {
+    mem.stuck--;
+    const zc = b.z - 10, hc = Math.atan2(-(t.cx(zc) - b.x), 10), d = wrap(hc - b.h);
+    if (mem.stuck > 110) return { thr: -1, steer: -Math.sign(d) };
+    return { thr: 0.6, steer: Math.max(-1, Math.min(1, d * 3)) };
+  }
+  const dh = wrap(best - b.h);
+  const cruise = mem.cruise || 16;      // pilote prudent : vitesse de croisière limitée
+  const thr = bestCost > 40 ? -0.6 : bestCost > 14 || Math.abs(dh) > 0.7 ? 0.25 : b.vf > cruise ? 0.1 : 1;
+  return { thr, steer: Math.max(-1, Math.min(1, dh * 3)) };
+}
+
+export function runBot(sim, stepSim, maxTime = 420, dt = 1 / 60) {
+  const mem = {}, log = { hits: 0, lost: 0, pickups: 0 };
+  let guard = 0;
+  while (sim.state !== 'done' && sim.state !== 'sunk' && sim.time < maxTime && guard++ < 1e6) {
+    stepSim(sim, botInput(sim, mem), dt);
+    for (const e of sim.events) { if (e.type === 'hit') log.hits++; if (e.type === 'lost') log.lost++; if (e.type === 'pickup') log.pickups++; }
+  }
+  return log;
+}

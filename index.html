@@ -3,13 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<title>WarLike — Rapid Rescue (v0.1)</title>
-<meta name="claude:search" content="WarLike Rapid Rescue, prototype v0.1 d'un jeu de sauvetage nautique en 3D. Le joueur pilote un bateau de secours dans un canyon, récupère des naufragés à bord ou sur des bouées remorquées, évite rochers et troncs, puis rejoint la zone sécurisée. Jeu d'arcade casual en vue à la troisième personne, jouable au clavier ou au tactile.">
+<title>WarLike — Rapid Rescue</title>
+<meta name="claude:search" content="WarLike Rapid Rescue, version 0.2 d'un jeu de sauvetage nautique en 3D. Le joueur pilote un bateau de secours dans un canyon, récupère des naufragés à bord ou sur des bouées remorquées, évite rochers, troncs et îlots, et les débarque dans les zones sûres. Jeu d'arcade casual en vue à la troisième personne, jouable au clavier, au tactile ou à la manette, avec parcours classique ou aléatoire.">
+<meta name="theme-color" content="#0d1b24">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <style>
-:root{--ink:#0d1b24;--panel:rgba(13,27,36,.72);--text:#f4f8fa;--muted:#a9c0cc;--accent:#ff7a1a;--safe:#3ddc84;--danger:#ff4d4d}
+:root{--ink:#0d1b24;--panel:rgba(13,27,36,.74);--line:rgba(255,255,255,.14);--text:#f4f8fa;--muted:#a9c0cc;--accent:#ff7a1a;--safe:#3ddc84;--danger:#ff4d4d}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;overflow:hidden;background:#cfe8f5;color:var(--text);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1b24;color:var(--text);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit;cursor:pointer}
+[hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -17,566 +21,179 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 <style>
 #c{position:fixed;inset:0;width:100%;height:100%;display:block}
-#flash{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .35s;box-shadow:inset 0 0 120px 30px var(--danger)}
+#flash{position:fixed;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 120px 30px var(--danger)}
+#fatal{position:fixed;inset:auto 16px 16px 16px;background:var(--danger);color:#fff;padding:12px 16px;border-radius:12px;z-index:9}
 </style>
 <canvas id="c"></canvas>
 <div id="flash"></div>
+<div id="fatal" hidden></div>
 
 <style>
-#hud{position:fixed;inset:0;pointer-events:none;padding:10px;display:none}
-.pill{position:absolute;background:var(--panel);border-radius:12px;padding:8px 12px;backdrop-filter:blur(4px)}
-#hl{left:10px;top:10px;min-width:170px}
-#hr{right:10px;top:10px;text-align:right}
-.row{display:flex;gap:12px;font-weight:600;font-variant-numeric:tabular-nums}
-.row span b{color:var(--accent)}
-.lbl{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-top:6px}
+#pad{position:fixed;inset:0;display:none;pointer-events:none}
+#joyZone,#swipeZone{position:absolute;display:none;pointer-events:auto}
+#joyZone{left:0;bottom:0;width:55%;height:62%}
+#swipeZone{inset:64px 0 0 0}
+#joyBase{position:fixed;display:none;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid rgba(255,255,255,.45);background:rgba(13,27,36,.35);pointer-events:none}
+#joyKnob{position:absolute;left:50%;top:50%;width:54px;height:54px;border-radius:50%;background:var(--accent);transform:translate(-50%,-50%);box-shadow:0 2px 10px rgba(0,0,0,.4)}
+#pad .grp{position:absolute;bottom:max(20px,env(safe-area-inset-bottom));display:none;gap:12px;pointer-events:auto}
+#pad .left{left:14px}#pad .right{right:14px}
+#pad button{width:74px;height:74px;border-radius:50%;border:2px solid rgba(255,255,255,.5);background:var(--panel);font-size:26px;line-height:1}
+#pad button.on{background:var(--accent);border-color:#fff}
+#pad button.gas{width:86px;height:86px}
+#swipeHint{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);display:none;color:var(--muted);font-size:13px;background:var(--panel);padding:5px 12px;border-radius:999px}
+#pad.m-joystick #joyZone,#pad.m-swipe #swipeZone{display:block}
+#pad.m-joystick .right,#pad.m-buttons .grp,#pad.m-swipe .right{display:flex}
+#pad.m-swipe .gas{display:none}#pad.m-swipe #swipeHint{display:block}
+</style>
+<div id="pad" class="m-joystick">
+  <div id="swipeZone"></div>
+  <div id="joyZone"></div>
+  <div id="joyBase"><div id="joyKnob"></div></div>
+  <div class="grp left"><button data-k="left" aria-label="Gauche">◀</button><button data-k="right" aria-label="Droite">▶</button></div>
+  <div class="grp right"><button data-k="down" aria-label="Frein et marche arrière">▼</button><button data-k="up" class="gas" aria-label="Gaz">▲</button></div>
+  <div id="swipeHint">Glissez le doigt pour diriger</div>
+</div>
+
+<style>
+#hud{position:fixed;inset:0;pointer-events:none}
+#prog{position:absolute;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);width:min(46vw,420px);height:10px;border-radius:5px;background:var(--panel);border:1px solid var(--line)}
+#progFill{height:100%;width:0;border-radius:5px;background:linear-gradient(90deg,var(--accent),var(--safe))}
+#progMid{position:absolute;top:-4px;width:3px;height:16px;background:var(--safe);border-radius:2px;transform:translateX(-50%)}
+#progBoat{position:absolute;top:-7px;left:0;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:#fff;border:4px solid var(--accent)}
+#prog::after{content:"";position:absolute;right:-9px;top:-5px;width:18px;height:18px;border-radius:50%;background:var(--safe);border:2px solid #fff}
+.pill{position:absolute;top:max(10px,env(safe-area-inset-top));background:var(--panel);border-radius:12px;padding:8px 12px;border:1px solid var(--line)}
+#hl{left:10px;min-width:158px}
+#hr{right:58px;text-align:right}
+.saved{font-size:13px;color:var(--muted)}
+.saved b{font-size:24px;color:var(--text);font-variant-numeric:tabular-nums}
+.saved.ok b{color:var(--safe)}
+.row{display:flex;gap:10px;font-weight:600;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.row b{color:var(--accent)}
+.lbl{font-size:10px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin-top:5px}
 #hullbar{height:8px;border-radius:4px;background:rgba(255,255,255,.18);overflow:hidden;margin-top:3px}
 #hullfill{height:100%;width:100%;background:var(--safe);transition:width .2s,background .2s}
-#time{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
-#toast{position:absolute;left:50%;top:22%;transform:translateX(-50%);background:var(--panel);padding:8px 16px;border-radius:999px;font-weight:600;opacity:0;transition:opacity .3s;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
-#mute{position:absolute;right:10px;top:78px;pointer-events:auto;border:0;background:var(--panel);border-radius:10px;width:40px;height:36px}
+#time{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+#hr .spd{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}#hr .spd b{color:var(--text);font-size:17px}
+#pauseBtn{position:absolute;right:10px;top:max(10px,env(safe-area-inset-top));pointer-events:auto;width:42px;height:42px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-size:15px}
+#toast{position:absolute;left:50%;top:24%;transform:translateX(-50%);background:var(--panel);padding:8px 16px;border-radius:999px;font-weight:600;opacity:0;transition:opacity .3s;text-align:center;max-width:92vw}
+@media (max-width:640px){#prog{top:calc(max(10px,env(safe-area-inset-top)) + 128px);width:min(84vw,420px)}#toast{top:32%}}
+@media (max-height:480px){#hl{padding:5px 10px}.saved b{font-size:19px}#toast{top:20%}}
 </style>
-<div id="hud">
+<div id="hud" hidden>
+  <div id="prog"><div id="progFill"></div><div id="progMid"></div><div id="progBoat"></div></div>
   <div class="pill" id="hl">
+    <div class="saved">Sauvés <b id="nSaved">0</b> / <span id="nObj">9</span></div>
     <div class="row"><span>À bord <b id="nAb">0</b>/3</span><span>Remorqués <b id="nTow">0</b></span></div>
-    <div class="row" style="margin-top:2px"><span>À l'eau <b id="nSea">14</b></span></div>
+    <div class="row"><span>À l'eau <b id="nSea">14</b></span></div>
     <div class="lbl">Coque</div>
     <div id="hullbar"><div id="hullfill"></div></div>
   </div>
   <div class="pill" id="hr">
     <div id="time">0:00</div>
-    <div class="lbl" style="margin-top:0">Zone sûre</div>
-    <div style="font-weight:600"><span id="dist">0</span> m</div>
+    <div class="spd"><b id="speed">0</b> km/h</div>
   </div>
-  <button id="mute" aria-label="Couper le son">🔊</button>
+  <button id="pauseBtn" aria-label="Pause">❚❚</button>
   <div id="toast"></div>
 </div>
 
 <style>
-#pad{position:fixed;inset:auto 0 0 0;display:none;justify-content:space-between;padding:0 14px 22px;pointer-events:none}
-#pad .grp{display:flex;gap:12px;pointer-events:auto}
-#pad button{width:72px;height:72px;border-radius:50%;border:2px solid rgba(255,255,255,.5);background:var(--panel);font-size:28px;line-height:1}
-#pad button.on{background:var(--accent);border-color:#fff}
-</style>
-<div id="pad">
-  <div class="grp"><button data-k="left" aria-label="Gauche">◀</button><button data-k="right" aria-label="Droite">▶</button></div>
-  <div class="grp"><button data-k="down" aria-label="Frein / marche arrière">▼</button><button data-k="up" aria-label="Gaz">▲</button></div>
-</div>
-
-<style>
-.ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(rgba(13,27,36,.35),rgba(13,27,36,.8));padding:16px}
-.card{background:var(--ink);border-radius:18px;padding:26px 28px;max-width:460px;width:100%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.45);border-top:5px solid var(--accent)}
+.ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(rgba(13,27,36,.25),rgba(13,27,36,.78));padding:14px;overflow:auto}
+.card{background:var(--ink);border-radius:18px;padding:22px 24px;max-width:470px;width:100%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.45);border-top:5px solid var(--accent);max-height:100%;overflow:auto}
 .brand{font-size:12px;letter-spacing:.25em;text-transform:uppercase;color:var(--accent);font-weight:700}
 .card h1{margin:4px 0 2px;font-size:38px;line-height:1.05;letter-spacing:-.01em}
-.card h2{margin:4px 0 10px;font-size:28px}
-.ver{color:var(--muted);font-size:13px;margin-bottom:14px}
+.card h2{margin:4px 0 10px;font-size:26px}
+.ver{color:var(--muted);font-size:13px;margin-bottom:10px}
 .card p{color:var(--muted);margin:8px 0}
-.keys{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;text-align:left;margin:14px auto;width:fit-content;font-size:14px}
+.btns{display:flex;flex-direction:column;gap:9px;margin-top:14px}
+.go{border:0;background:var(--accent);color:#1a0d00;font-weight:800;font-size:17px;padding:12px 22px;border-radius:999px}
+.go.alt{background:transparent;color:var(--text);border:2px solid var(--line);font-weight:600}
+.go:hover{filter:brightness(1.12)}
+.go small{display:block;font-weight:500;font-size:12px;opacity:.75}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;text-align:left;margin:12px auto 0;width:fit-content;font-size:13px;color:var(--muted)}
 .keys b{color:var(--text)}
-.go{margin-top:12px;border:0;background:var(--accent);color:#1a0d00;font-weight:800;font-size:18px;padding:13px 34px;border-radius:999px}
-.go:hover{filter:brightness(1.1)}
-.stars{font-size:40px;color:var(--accent);letter-spacing:6px}
-.stats{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;margin:12px 0;font-variant-numeric:tabular-nums}
-.stats div{background:rgba(255,255,255,.06);border-radius:10px;padding:8px}
+#best,#storageWarn{font-size:13px}#storageWarn{color:var(--accent)}
+.set{text-align:left;margin-top:12px}
+.set .lbl{margin:10px 0 4px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{flex:1;border:0;background:transparent;padding:9px 4px;font-size:14px;color:var(--muted)}
+.seg button.on{background:var(--accent);color:#1a0d00;font-weight:700}
+#vol{width:100%;accent-color:var(--accent);touch-action:pan-x}
+.stars{font-size:38px;color:var(--accent);letter-spacing:6px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin:10px 0;font-variant-numeric:tabular-nums}
+.stats div{background:rgba(255,255,255,.06);border-radius:10px;padding:7px}
 .stats small{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em}
-.stats b{font-size:20px}
-#end{display:none}
+.stats b{font-size:19px}.stats i{font-style:normal;font-size:12px;color:var(--muted);margin-left:4px}
+@media (max-height:520px){.card{padding:14px 20px}.card h1{font-size:28px}.keys{display:none}.btns{flex-direction:row;flex-wrap:wrap}.btns .go{flex:1 1 40%}}
 </style>
 <div class="ov" id="menu">
   <div class="card">
     <div class="brand">WarLike Gaming</div>
     <h1>Rapid Rescue</h1>
-    <div class="ver">Prototype v0.1 — Canyon</div>
-    <p>Descendez le canyon, récupérez les naufragés et ramenez-les dans la zone verte. Trois places à bord, les suivants sont remorqués sur des bouées : un rocher les fait tomber.</p>
+    <div class="ver">Version 0.2 — Canyon</div>
+    <p>Récupérez les naufragés, déposez-les au poste de secours ou à l'arrivée. Trois places à bord, les suivants sont remorqués sur des bouées.</p>
+    <div class="btns">
+      <button class="go" id="playClassic">Jouer<small>Canyon classique</small></button>
+      <button class="go alt" id="playRandom">Parcours aléatoire<small>expérimental</small></button>
+      <button class="go alt" id="openSettings">Paramètres</button>
+    </div>
     <div class="keys">
       <b>Z Q S D / flèches</b><span>gaz, frein, direction</span>
-      <b>Tactile</b><span>boutons à l'écran</span>
+      <b>Échap / P</b><span>pause</span>
+      <b>Tactile</b><span>joystick, boutons ou glissement</span>
     </div>
-    <button class="go" id="play">Jouer</button>
+    <p id="best"></p>
+    <p id="storageWarn" hidden>Sauvegarde indisponible ici : paramètres et records ne seront pas conservés.</p>
   </div>
 </div>
-<div class="ov" id="end">
+<div class="ov" id="pause" hidden>
+  <div class="card">
+    <div class="brand">Rapid Rescue</div>
+    <h2>Pause</h2>
+    <div class="btns">
+      <button class="go" id="resume">Reprendre</button>
+      <button class="go alt" id="restart">Recommencer</button>
+      <button class="go alt" id="pauseSettings">Paramètres</button>
+      <button class="go alt" id="quit">Menu principal</button>
+    </div>
+  </div>
+</div>
+<div class="ov" id="settings" hidden>
+  <div class="card">
+    <div class="brand">Rapid Rescue</div>
+    <h2>Paramètres</h2>
+    <div class="set">
+      <div class="lbl">Qualité graphique</div>
+      <div class="seg" data-setting="quality"><button data-v="auto">Auto</button><button data-v="low">Faible</button><button data-v="medium">Moyenne</button><button data-v="high">Élevée</button></div>
+      <div class="lbl">Commandes tactiles</div>
+      <div class="seg" data-setting="controls"><button data-v="joystick">Joystick</button><button data-v="buttons">Boutons</button><button data-v="swipe">Glissement</button></div>
+      <div class="lbl">Caméra</div>
+      <div class="seg" data-setting="camera"><button data-v="near">Proche</button><button data-v="normal">Normale</button><button data-v="far">Éloignée</button></div>
+      <div class="lbl"><label for="vol">Volume</label></div>
+      <input type="range" id="vol" min="0" max="100" step="5">
+    </div>
+    <div class="btns"><button class="go" id="closeSettings">Fermer</button></div>
+  </div>
+</div>
+<div class="ov" id="end" hidden>
   <div class="card">
     <div class="brand">Rapid Rescue</div>
     <h2 id="eTitle">Mission terminée</h2>
     <div class="stars" id="eStars">☆☆☆</div>
     <div class="stats">
-      <div><small>Sauvés</small><b id="eSaved">0 / 14</b></div>
+      <div><small>Sauvés</small><b id="eSaved">0 / 14</b><i id="eObj"></i></div>
       <div><small>Temps</small><b id="eTime">0:00</b></div>
       <div><small>Coque</small><b id="eHull">100 %</b></div>
       <div><small>Score</small><b id="eScore">0</b></div>
     </div>
-    <p id="eBest"></p>
-    <button class="go" id="again">Rejouer</button>
+    <p id="eInfo"></p>
+    <div class="btns">
+      <button class="go" id="again">Rejouer ce parcours</button>
+      <button class="go alt" id="next">Nouveau parcours aléatoire</button>
+      <button class="go alt" id="endQuit">Menu principal</button>
+    </div>
   </div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script>
-'use strict';
-// ---------- Constantes du niveau ----------
-const L = 1100;                 // longueur du canyon
-const END_Z = -L - 45;          // centre de la zone sûre
-const ZONE_R = 13;
-const TOTAL = 14, SEATS = 3, SEG = 3.4, BOAT_R = 1.5;
-const Z_MIN = -L - 76, Z_MAX = 14;
-
-let seed = 94;
-function rnd(){ seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const $ = id => document.getElementById(id);
-
-// Tracé de la rivière : centre et demi-largeur en fonction de z
-function cx(z){ return 22 * Math.sin(z * 0.012) + 10 * Math.sin(z * 0.031 + 1.3); }
-function dcx(z){ return 22 * 0.012 * Math.cos(z * 0.012) + 10 * 0.031 * Math.cos(z * 0.031 + 1.3); }
-function hw(z){
-  let w = 13 + 4 * Math.sin(z * 0.02 + 2);
-  if (z < -L){ const t = Math.min(1, (-L - z) / 50); w += 28 * t * t * (3 - 2 * t); }  // lac d'arrivée
-  if (z < -L - 78) w *= Math.max(0.02, 1 - (-L - 78 - z) / 30);
-  if (z > 20) w *= Math.max(0.02, 1 - (z - 20) / 26);
-  return w;
-}
-function current(z){            // force du courant (rapides dans les passages étroits)
-  if (z < -L) return Math.max(0, 2 * (1 - (-L - z) / 30));
-  return 2 + (17 - Math.min(17, hw(z))) * 0.45;
-}
-
-// ---------- Scène ----------
-const canvas = $('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-const scene = new THREE.Scene();
-const SKY = 0xcfe8f5;
-scene.background = new THREE.Color(SKY);
-scene.fog = new THREE.Fog(SKY, 90, 380);
-const camera = new THREE.PerspectiveCamera(60, 1, 0.5, 600);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x8a5a3a, 0.75));
-const sun = new THREE.DirectionalLight(0xfff1d6, 0.9); sun.position.set(60, 120, 40); scene.add(sun);
-
-function resize(){
-  const w = window.innerWidth, h = window.innerHeight;
-  renderer.setSize(w, h, false);
-  camera.aspect = w / h; camera.fov = w < h ? 78 : 60; camera.updateProjectionMatrix();
-}
-window.addEventListener('resize', resize); resize();
-
-// Canyon : deux parois en bandes, colorées par strates
-(function buildCanyon(){
-  const pos = [], col = [], idx = [];
-  const zs = []; for (let z = 48; z >= -L - 112; z -= 6) zs.push(z);
-  const strata = [[0.25,0.13,0.08],[0.72,0.33,0.18],[0.85,0.52,0.30],[0.90,0.66,0.42]];
-  for (const s of [-1, 1]){
-    const base = pos.length / 3;
-    zs.forEach((z, i) => {
-      const c = cx(z), w = hw(z), H = 15 + rnd() * 9;
-      const pts = [[c + s * w, -4], [c + s * (w + 1 + rnd() * 1.5), 4 + rnd() * 3],
-                   [c + s * (w + 5 + rnd() * 4), H], [c + s * (w + 240), H + 4 + rnd() * 4]];
-      pts.forEach((p, k) => {
-        pos.push(p[0], p[1], z);
-        const v = 0.9 + rnd() * 0.2; col.push(strata[k][0] * v, strata[k][1] * v, strata[k][2] * v);
-      });
-      if (i > 0){
-        const a = base + (i - 1) * 4, b = base + i * 4;
-        for (let k = 0; k < 3; k++) idx.push(a + k, b + k, a + k + 1, b + k, b + k + 1, a + k + 1);
-      }
-    });
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.setIndex(idx); g.computeVertexNormals();
-  scene.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1, side: THREE.DoubleSide })));
-})();
-
-// Eau
-const waterTex = (function(){
-  const cv = document.createElement('canvas'); cv.width = cv.height = 256;
-  const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 90; i++){
-    x.strokeStyle = i % 2 ? 'rgba(120,170,200,.35)' : 'rgba(255,255,255,.9)';
-    x.lineWidth = 1 + rnd() * 2; x.beginPath();
-    const px = rnd() * 256, py = rnd() * 256; x.moveTo(px, py); x.lineTo(px + (rnd() - .5) * 14, py + 10 + rnd() * 30); x.stroke();
-  }
-  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(40, 85); return t;
-})();
-const water = new THREE.Mesh(new THREE.PlaneGeometry(700, L + 400),
-  new THREE.MeshStandardMaterial({ color: 0x1a7fa3, map: waterTex, roughness: 0.35, metalness: 0.1, transparent: true, opacity: 0.93 }));
-water.rotation.x = -Math.PI / 2; water.position.set(0, 0, -L / 2); scene.add(water);
-
-// Obstacles (cercles de collision)
-const obstacles = [];
-(function buildObstacles(){
-  const rockMat = new THREE.MeshStandardMaterial({ color: 0x7b6a5e, flatShading: true, roughness: 1 });
-  const logMat = new THREE.MeshStandardMaterial({ color: 0x6b4423, flatShading: true, roughness: 1 });
-  for (let z = -70; z > -L + 30; z -= 16 + rnd() * 14){
-    const x = cx(z) + (rnd() * 2 - 1) * (hw(z) - 3.5);
-    if (rnd() < 0.7){
-      const r = 1.4 + rnd() * 1.6;
-      const m = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), rockMat);
-      m.position.set(x, r * 0.15, z); m.scale.y = 0.8; m.rotation.set(rnd() * 3, rnd() * 3, 0); scene.add(m);
-      obstacles.push({ x, z, r: r * 0.95 });
-    } else {
-      const g = new THREE.Group(), yaw = rnd() * Math.PI;
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 6, 7), logMat);
-      m.rotation.z = Math.PI / 2; g.add(m); g.position.set(x, 0.1, z); g.rotation.y = yaw; scene.add(g);
-      for (const o of [-2.2, 0, 2.2]) obstacles.push({ x: x + Math.cos(yaw) * o, z: z - Math.sin(yaw) * o, r: 0.9 });
-    }
-  }
-})();
-
-// Zone sûre
-const zone = { x: cx(END_Z), z: END_Z };
-const zoneRing = new THREE.Mesh(new THREE.TorusGeometry(ZONE_R, 0.45, 8, 48),
-  new THREE.MeshStandardMaterial({ color: 0x3ddc84, emissive: 0x1c8a4c }));
-(function buildZone(){
-  zoneRing.rotation.x = Math.PI / 2; zoneRing.position.set(zone.x, 0.15, zone.z); scene.add(zoneRing);
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(ZONE_R, ZONE_R, 40, 32, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0x3ddc84, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false }));
-  beam.position.set(zone.x, 20, zone.z); scene.add(beam);
-  const wood = new THREE.MeshStandardMaterial({ color: 0x9c6b3f, flatShading: true });
-  const dock = new THREE.Mesh(new THREE.BoxGeometry(14, 0.5, 4), wood);
-  dock.position.set(zone.x, 0.7, zone.z - ZONE_R - 4); scene.add(dock);
-  for (const dx of [-6, 0, 6]){
-    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 4, 6), wood);
-    p.position.set(zone.x + dx, 0, zone.z - ZONE_R - 4); scene.add(p);
-  }
-  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 6, 6), wood);
-  mast.position.set(zone.x, 3.8, zone.z - ZONE_R - 4); scene.add(mast);
-  const flag = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.4), new THREE.MeshBasicMaterial({ color: 0x3ddc84, side: THREE.DoubleSide }));
-  flag.position.set(zone.x + 1.3, 6, zone.z - ZONE_R - 4); scene.add(flag);
-})();
-
-// Bateau (l'avant pointe vers -z)
-const boatG = new THREE.Group(); boatG.rotation.order = 'YXZ'; scene.add(boatG);
-const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 8), new THREE.MeshStandardMaterial({ color: 0xff2222, emissive: 0xff0000 }));
-(function buildBoat(){
-  const sh = new THREE.Shape();
-  sh.moveTo(-1.2, -2.6); sh.lineTo(1.2, -2.6); sh.lineTo(1.3, 0.8); sh.lineTo(0, 3.2); sh.lineTo(-1.3, 0.8); sh.closePath();
-  const hg = new THREE.ExtrudeGeometry(sh, { depth: 0.9, bevelEnabled: false }); hg.rotateX(-Math.PI / 2); hg.translate(0, -0.25, 0);
-  boatG.add(new THREE.Mesh(hg, new THREE.MeshStandardMaterial({ color: 0xff6a00, flatShading: true, roughness: 0.6 })));
-  const sh2 = new THREE.Shape();
-  sh2.moveTo(-1.0, -2.4); sh2.lineTo(1.0, -2.4); sh2.lineTo(1.08, 0.7); sh2.lineTo(0, 2.7); sh2.lineTo(-1.08, 0.7); sh2.closePath();
-  const dg = new THREE.ExtrudeGeometry(sh2, { depth: 0.08, bevelEnabled: false }); dg.rotateX(-Math.PI / 2); dg.translate(0, 0.62, 0);
-  boatG.add(new THREE.Mesh(dg, new THREE.MeshStandardMaterial({ color: 0xf3f3ee, flatShading: true })));
-  const cab = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.1, 1.4), new THREE.MeshStandardMaterial({ color: 0xffffff, flatShading: true }));
-  cab.position.set(0, 1.25, 1.4); boatG.add(cab);
-  const win = new THREE.Mesh(new THREE.BoxGeometry(1.54, 0.4, 1.0), new THREE.MeshStandardMaterial({ color: 0x1b3a4b, roughness: 0.2 }));
-  win.position.set(0, 1.4, 1.25); boatG.add(win);
-  beacon.position.set(0, 1.95, 1.4); boatG.add(beacon);
-})();
-const SEAT_POS = [[-0.55, 0.95, -0.2], [0.55, 0.95, -0.2], [0, 0.95, -1.4]];
-
-// Naufragés
-const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d });
-const vestMat = new THREE.MeshStandardMaterial({ color: 0xffe14d, flatShading: true });
-const buoyMat = new THREE.MeshStandardMaterial({ color: 0xe63946, flatShading: true });
-const markMat = new THREE.MeshBasicMaterial({ color: 0xffe14d });
-function makeSurvivor(){
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.38, 0.7, 8), vestMat); body.position.y = 0.35; g.add(body);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 10, 8), skinMat); head.position.y = 0.95; g.add(head);
-  const arms = [];
-  for (const s of [-1, 1]){
-    const piv = new THREE.Group(); piv.position.set(s * 0.36, 0.62, 0);
-    const a = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.6, 0.14), skinMat); a.position.y = 0.3; piv.add(a);
-    g.add(piv); arms.push(piv);
-  }
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.22, 8, 16), buoyMat);
-  ring.rotation.x = Math.PI / 2; ring.position.y = 0.3; ring.visible = false; g.add(ring);
-  const mark = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.9, 4), markMat);
-  mark.rotation.x = Math.PI; mark.position.y = 3; g.add(mark);
-  scene.add(g);
-  return { g, arms, ring, mark };
-}
-const survivors = [];
-(function placeSurvivors(){
-  for (let i = 0; i < TOTAL; i++){
-    let x = 0, z = 0;
-    for (let tries = 0; tries < 30; tries++){
-      z = -90 - i * (L - 170) / (TOTAL - 1) + (rnd() - 0.5) * 24;
-      x = cx(z) + (rnd() * 2 - 1) * (hw(z) - 3.2);
-      if (obstacles.every(o => Math.hypot(o.x - x, o.z - z) > o.r + 3.2)) break;
-    }
-    const s = makeSurvivor(); s.x0 = x; s.z0 = z; s.phase = rnd() * 6; survivors.push(s);
-  }
-})();
-
-// Corde de remorquage
-const ropeGeo = new THREE.BufferGeometry();
-ropeGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((TOTAL + 1) * 3), 3));
-const rope = new THREE.Line(ropeGeo, new THREE.LineBasicMaterial({ color: 0xffffff })); rope.frustumCulled = false; scene.add(rope);
-
-// Sillage
-const wakes = [];
-for (let i = 0; i < 26; i++){
-  const m = new THREE.Mesh(new THREE.CircleGeometry(0.6, 10), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }));
-  m.rotation.x = -Math.PI / 2; m.position.y = 0.04; m.visible = false; scene.add(m); wakes.push({ m, life: 0 });
-}
-let wakeI = 0, wakeT = 0;
-
-// ---------- Son (Web Audio) ----------
-let actx = null, engOsc = null, engGain = null, muted = false;
-function initAudio(){
-  if (actx) return;
-  try {
-    actx = new (window.AudioContext || window.webkitAudioContext)();
-    engOsc = actx.createOscillator(); engOsc.type = 'sawtooth'; engOsc.frequency.value = 50;
-    const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 380;
-    engGain = actx.createGain(); engGain.gain.value = 0;
-    engOsc.connect(lp); lp.connect(engGain); engGain.connect(actx.destination); engOsc.start();
-  } catch (e) { actx = null; }
-}
-function beep(f, d, type, vol){
-  if (!actx || muted) return;
-  try {
-    const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime;
-    o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
-    g.gain.setValueAtTime(vol || 0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
-    o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + d);
-  } catch (e) {}
-}
-$('mute').addEventListener('click', () => { muted = !muted; $('mute').textContent = muted ? '🔇' : '🔊'; });
-
-// ---------- Commandes ----------
-const keys = { up: false, down: false, left: false, right: false };
-const KEYMAP = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right' };
-window.addEventListener('keydown', e => { const k = KEYMAP[e.code]; if (k){ keys[k] = true; e.preventDefault(); } });
-window.addEventListener('keyup', e => { const k = KEYMAP[e.code]; if (k){ keys[k] = false; e.preventDefault(); } });
-window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
-const isTouch = (window.matchMedia && window.matchMedia('(pointer:coarse)').matches) || 'ontouchstart' in window;
-document.querySelectorAll('#pad button').forEach(b => {
-  const k = b.dataset.k;
-  const set = v => e => { e.preventDefault(); keys[k] = v; b.classList.toggle('on', v); };
-  b.addEventListener('pointerdown', set(true));
-  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, set(false));
-  b.addEventListener('contextmenu', e => e.preventDefault());
-});
-
-// ---------- État de partie ----------
-let state = 'menu';
-const boat = { x: 0, z: 0, h: 0, v: 0, hull: 100 };
-let chain = [], aboard = 0, time = 0, hitCd = 0, camH = 0, toastT = 0, tGlobal = 0;
-
-function toast(t){ const el = $('toast'); el.textContent = t; el.style.opacity = 1; toastT = 2.4; }
-function fmt(t){ const s = Math.floor(t); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
-
-function reset(){
-  boat.x = cx(0); boat.z = 0; boat.h = Math.atan(dcx(0)); boat.v = 0; boat.hull = 100;
-  camH = boat.h; chain = []; aboard = 0; time = 0; hitCd = 0;
-  for (const s of survivors){
-    s.state = 'water'; s.x = s.x0; s.z = s.z0; s.cd = 0;
-    scene.add(s.g); s.g.rotation.set(0, 0, 0); s.ring.visible = false; s.mark.visible = true; s.g.visible = true;
-  }
-  camera.position.set(boat.x, 9, boat.z + 16);
-}
-function start(){
-  initAudio(); if (actx && actx.state === 'suspended') actx.resume();
-  reset(); state = 'play';
-  $('menu').style.display = 'none'; $('end').style.display = 'none'; $('hud').style.display = 'block';
-  if (isTouch) $('pad').style.display = 'flex';
-  toast('Récupérez les naufragés, puis rejoignez la zone verte');
-}
-$('play').addEventListener('click', start);
-$('again').addEventListener('click', start);
-
-function damage(d){
-  boat.hull = Math.max(0, boat.hull - d); hitCd = 0.6;
-  const f = $('flash'); f.style.transition = 'none'; f.style.opacity = 0.9;
-  requestAnimationFrame(() => { f.style.transition = 'opacity .5s'; f.style.opacity = 0; });
-  beep(90, 0.25, 'square', 0.15);
-  if (boat.hull <= 0) finish(false);
-}
-
-function finish(ok){
-  state = 'end';
-  let saved = 0;
-  if (ok) for (const s of survivors) if (s.state === 'aboard' || s.state === 'towed'){ s.state = 'saved'; saved++; }
-  const ratio = saved / TOTAL, stars = !ok ? 0 : ratio >= 1 ? 3 : ratio >= 0.7 ? 2 : ratio >= 0.4 ? 1 : 0;
-  const score = ok ? saved * 100 + Math.round(boat.hull) + (saved ? Math.max(0, Math.round((240 - time) * 2)) : 0) : 0;
-  let best = 0;
-  try { best = +localStorage.getItem('wrr_best') || 0; if (score > best) localStorage.setItem('wrr_best', score); } catch (e) {}
-  $('eTitle').textContent = ok ? (saved ? 'Mission terminée' : 'Arrivé… les mains vides') : 'Bateau coulé';
-  $('eStars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
-  $('eSaved').textContent = saved + ' / ' + TOTAL;
-  $('eTime').textContent = fmt(time);
-  $('eHull').textContent = Math.round(boat.hull) + ' %';
-  $('eScore').textContent = score;
-  $('eBest').textContent = score > best && best > 0 ? 'Nouveau record !' : best > 0 ? 'Record : ' + Math.max(best, score) : '';
-  $('end').style.display = 'flex'; $('pad').style.display = 'none';
-  for (const k in keys) keys[k] = false;
-  document.querySelectorAll('#pad button').forEach(b => b.classList.remove('on'));
-  if (ok && saved){ beep(523, 0.15); setTimeout(() => beep(659, 0.15), 140); setTimeout(() => beep(784, 0.3), 280); }
-}
-
-// ---------- Simulation ----------
-function step(dt){
-  time += dt; hitCd -= dt;
-  const thr = (keys.up ? 1 : 0) - (keys.down ? 1 : 0), steer = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
-  boat.v += (thr > 0 ? 14 : thr < 0 ? (boat.v > 0 ? 16 : 5) : 0) * thr * dt;
-  boat.v -= boat.v * 0.6 * dt;
-  let tf = clamp(boat.v / 8, -1, 1);
-  if (Math.abs(tf) < 0.3 && thr) tf = 0.3 * thr;      // on peut pivoter à l'arrêt pour se dégager
-  boat.h += steer * 1.7 * tf * dt;
-  const fx = -Math.sin(boat.h), fz = -Math.cos(boat.h);
-  const cur = current(boat.z), d = dcx(boat.z), n = Math.hypot(d, 1);
-  boat.x += (fx * boat.v + (-d / n) * cur) * dt;
-  boat.z += (fz * boat.v + (-1 / n) * cur) * dt;
-
-  // parois
-  if (boat.z > Z_MAX){ boat.z = Z_MAX; boat.v *= 0.5; }
-  if (boat.z < Z_MIN){ boat.z = Z_MIN; boat.v *= 0.5; }
-  const c = cx(boat.z), w = Math.max(1, hw(boat.z) - 1.6), off = boat.x - c;
-  if (Math.abs(off) > w){
-    const sgn = Math.sign(off), lat = boat.v * fx * sgn;   // vitesse vers la paroi
-    boat.x = c + sgn * w;
-    if (lat > 0){
-      if (lat > 4 && hitCd <= 0) damage((lat - 3) * 1.3);
-      boat.v *= 1 - Math.min(0.5, lat * 0.04);
-      if (boat.v > 0) boat.h += (Math.atan(dcx(boat.z)) - boat.h) * Math.min(1, 5 * dt);
-    }
-  }
-  // obstacles
-  for (const o of obstacles){
-    const dx = boat.x - o.x, dz = boat.z - o.z, dist = Math.hypot(dx, dz), min = o.r + BOAT_R;
-    if (dist < min && dist > 0.001){
-      boat.x = o.x + dx / dist * min; boat.z = o.z + dz / dist * min;
-      const sp = Math.abs(boat.v);
-      if (sp > 4 && hitCd <= 0) damage((sp - 3) * 1.6);
-      if (state !== 'play') return;
-      boat.v *= -0.3;
-    }
-  }
-
-  // ramassage
-  for (const s of survivors){
-    if (s.state !== 'water') continue;
-    s.cd -= dt;
-    if (s.cd <= 0 && Math.hypot(s.x - boat.x, s.z - boat.z) < 4.2){
-      if (aboard < SEATS){
-        s.state = 'aboard'; boatG.add(s.g);
-        s.g.position.set(SEAT_POS[aboard][0], SEAT_POS[aboard][1], SEAT_POS[aboard][2]); s.g.rotation.set(0, 0, 0);
-        aboard++; toast('Naufragé à bord');
-      } else {
-        s.state = 'towed'; s.ring.visible = true; chain.push(s); toast('Naufragé remorqué sur une bouée');
-      }
-      s.mark.visible = false; beep(660, 0.12); setTimeout(() => beep(880, 0.15), 90);
-    }
-  }
-  // chaîne de bouées
-  let px = boat.x - fx * 3, pz = boat.z - fz * 3;
-  for (let i = 0; i < chain.length; i++){
-    const s = chain[i], dx = s.x - px, dz = s.z - pz, dist = Math.hypot(dx, dz);
-    if (dist > SEG){
-      const mv = Math.min(dist - SEG, 45 * dt);
-      s.x -= dx / dist * mv; s.z -= dz / dist * mv;
-    }
-    const cc = cx(s.z), ww = Math.max(1, hw(s.z) - 1);
-    s.x = clamp(s.x, cc - ww, cc + ww);
-    let lost = false;
-    for (const o of obstacles){
-      const ox = s.x - o.x, oz = s.z - o.z, od = Math.hypot(ox, oz);
-      if (od < o.r + 0.8){
-        const k = od > 0.001 ? (o.r + 2.4) / od : 0;
-        s.x = o.x + ox * k; s.z = o.z + oz * k + (k ? 0 : o.r + 2.4);
-        const c2 = cx(s.z), w2 = Math.max(1, hw(s.z) - 2); s.x = clamp(s.x, c2 - w2, c2 + w2);
-        lost = true; break;
-      }
-    }
-    if (lost){
-      s.state = 'water'; s.cd = 2.5; s.ring.visible = false; s.mark.visible = true;
-      chain.splice(i, 1); i--; toast('Un naufragé est tombé de sa bouée !'); beep(200, 0.3, 'triangle');
-      continue;
-    }
-    px = s.x; pz = s.z;
-  }
-  // arrivée
-  if (Math.hypot(boat.x - zone.x, boat.z - zone.z) < ZONE_R) finish(true);
-}
-
-// ---------- Rendu ----------
-function render(dt){
-  tGlobal += dt;
-  const fx = -Math.sin(boat.h), fz = -Math.cos(boat.h);
-  const steer = (keys.left ? 1 : 0) - (keys.right ? 1 : 0), sp = boat.v / 23;
-  boatG.position.set(boat.x, Math.sin(tGlobal * 2.2) * 0.07, boat.z);
-  boatG.rotation.set(sp * 0.06, boat.h, -steer * 0.14 * Math.abs(sp));
-  beacon.material.emissiveIntensity = Math.sin(tGlobal * 8) > 0 ? 1 : 0.1;
-
-  for (const s of survivors){
-    const wave = Math.sin(tGlobal * 7 + s.phase);
-    if (s.state === 'water'){
-      s.g.position.set(s.x, -0.3 + Math.sin(tGlobal * 2 + s.phase) * 0.08, s.z);
-      s.arms[0].rotation.z = 0.5 + wave * 0.5; s.arms[1].rotation.z = -0.5 - wave * 0.5;
-      s.mark.position.y = 3 + Math.sin(tGlobal * 4 + s.phase) * 0.3; s.mark.rotation.y = tGlobal * 2;
-    } else if (s.state === 'towed'){
-      s.g.position.set(s.x, -0.1 + Math.sin(tGlobal * 3 + s.phase) * 0.06, s.z);
-      s.arms[0].rotation.z = 1.9; s.arms[1].rotation.z = -1.9;
-    } else if (s.state === 'aboard'){
-      s.arms[0].rotation.z = 2.6; s.arms[1].rotation.z = -2.6;
-    } else {
-      s.arms[0].rotation.z = 0.3 + wave * 0.6; s.arms[1].rotation.z = -0.3 - wave * 0.6;   // sauvé : il fait la fête
-    }
-  }
-  // corde
-  const rp = ropeGeo.attributes.position;
-  rp.setXYZ(0, boat.x - fx * 2.6, 0.5, boat.z - fz * 2.6);
-  chain.forEach((s, i) => rp.setXYZ(i + 1, s.x, 0.25, s.z));
-  rp.needsUpdate = true; ropeGeo.setDrawRange(0, chain.length ? chain.length + 1 : 0);
-
-  // sillage
-  wakeT -= dt;
-  if (state === 'play' && Math.abs(boat.v) > 3 && wakeT <= 0){
-    wakeT = 0.06; const wk = wakes[wakeI++ % wakes.length];
-    wk.life = 1; wk.m.visible = true; wk.m.position.x = boat.x - fx * 2.6 + (Math.random() - 0.5) * 0.8; wk.m.position.z = boat.z - fz * 2.6 + (Math.random() - 0.5) * 0.8;
-  }
-  for (const wk of wakes){
-    if (wk.life <= 0) continue;
-    wk.life -= dt * 0.9;
-    const k = 1 - wk.life; wk.m.scale.setScalar(1 + k * 3); wk.m.material.opacity = Math.max(0, wk.life) * 0.45;
-    if (wk.life <= 0) wk.m.visible = false;
-  }
-  waterTex.offset.y += dt * 0.04;
-  zoneRing.scale.setScalar(1 + Math.sin(tGlobal * 3) * 0.02);
-
-  // caméra TPS surélevée
-  let dh = boat.h - camH; camH += dh * (1 - Math.exp(-4 * dt));
-  const cfx = -Math.sin(camH), cfz = -Math.cos(camH);
-  let tx = boat.x - cfx * 15, tz = boat.z - cfz * 15;
-  const cc = cx(tz), cw = Math.max(0.5, hw(tz) - 2); tx = clamp(tx, cc - cw, cc + cw);
-  const a = 1 - Math.exp(-6 * dt);
-  camera.position.x += (tx - camera.position.x) * a;
-  camera.position.y += (8.5 - camera.position.y) * a;
-  camera.position.z += (tz - camera.position.z) * a;
-  camera.lookAt(boat.x + cfx * 7, 1, boat.z + cfz * 7);
-
-  // HUD
-  if (state === 'play'){
-    $('nAb').textContent = aboard; $('nTow').textContent = chain.length;
-    $('nSea').textContent = TOTAL - aboard - chain.length;
-    $('time').textContent = fmt(time);
-    $('dist').textContent = Math.max(0, Math.round(Math.hypot(boat.x - zone.x, boat.z - zone.z) - ZONE_R));
-    const hf = $('hullfill'); hf.style.width = boat.hull + '%';
-    hf.style.background = boat.hull > 50 ? 'var(--safe)' : boat.hull > 25 ? 'var(--accent)' : 'var(--danger)';
-  }
-  if (toastT > 0){ toastT -= dt; if (toastT <= 0) $('toast').style.opacity = 0; }
-  if (engGain && actx){
-    const on = state === 'play' && !muted;
-    engGain.gain.value = on ? 0.02 + Math.min(1, Math.abs(boat.v) / 23) * 0.035 : 0;
-    engOsc.frequency.value = 45 + Math.abs(boat.v) * 5;
-  }
-  renderer.render(scene, camera);
-}
-
-let last = performance.now();
-function loop(now){
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (state === 'play') step(dt);
-  render(dt);
-  requestAnimationFrame(loop);
-}
-reset();
-requestAnimationFrame(loop);
-window.__rr = { boat, survivors, obstacles, keys, start, get state(){ return state; }, get chain(){ return chain; } };
-</script>
+<script type="module" src="src/main.js"></script>
 </body>
 </html>

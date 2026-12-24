@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Test navigateur de Rapid Rescue (Playwright + Chrome/Chromium).
+
+Usage : python3 tests/browser-smoke.py [URL] [dossier_captures]
+Sert le dépôt en local si aucune URL n'est donnée. Vérifie l'absence d'erreur
+console, joue une partie complète avec le pilote automatique et enregistre des
+captures PC, mobile portrait et mobile paysage (émulation : ce n'est PAS un test
+sur appareil Android physique).
+"""
+import asyncio, functools, http.server, os, shutil, sys, threading
+from playwright.async_api import async_playwright
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, 'tests', 'captures')
+ARGS = ['--proxy-bypass-list=<-loopback>', '--no-proxy-server', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--ignore-gpu-blocklist']
+
+def serve():
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a): pass
+    h = functools.partial(Quiet, directory=ROOT)
+    srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), h)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return f'http://127.0.0.1:{srv.server_address[1]}/'
+
+async def session(browser, url, name, errors, quality, **ctx):
+    page = await (await browser.new_context(**ctx)).new_page()
+    page.on('pageerror', lambda e: errors.append(f'{name}: {e}'))
+    page.on('console', lambda m: errors.append(f'{name}: {m.text}') if m.type == 'error' else None)
+    await page.goto(url); await page.wait_for_function('window.__rr && window.__rr.sim')
+    await page.evaluate(f"__rr.stage.dynRes = false; __rr.save.settings.quality = '{quality}'; document.querySelector('.seg[data-setting=quality] [data-v={quality}]').click()")
+    await page.wait_for_timeout(600); await page.screenshot(path=f'{OUT}/{name}-menu.jpg', type='jpeg', quality=80)
+    return page
+
+async def main():
+    url = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] else serve()
+    os.makedirs(OUT, exist_ok=True); errors = []
+    exe = next((p for p in (shutil.which('google-chrome'), shutil.which('chromium'), shutil.which('chromium-browser')) if p), None)
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path=exe, args=ARGS)
+
+        # PC : partie complète au pilote automatique, en accéléré
+        page = await session(b, url, 'pc', errors, 'high', viewport={'width': 1280, 'height': 720})
+        await page.click('#playClassic')
+        await page.evaluate("""async () => { const { botInput } = await import('./tests/bot.mjs'); const mem = {}; __rr.override = s => botInput(s, mem); __rr.timeScale = 6; }""")
+        shots = 0
+        for i in range(240):
+            await page.wait_for_timeout(1000)
+            st = await page.evaluate("({ s: __rr.state, sim: __rr.sim.state, z: __rr.sim.boat.z, tow: __rr.sim.chain.length, saved: __rr.sim.saved, t: __rr.sim.time })")
+            if st['s'] == 'end': break
+            if shots < 5 and (i in (3, 9) or (st['tow'] >= 2 and shots < 4 and i % 6 == 0)):
+                await page.evaluate("__rr.timeScale = 1"); await page.wait_for_timeout(400)
+                await page.screenshot(path=f'{OUT}/pc-play-{shots}.jpg', type='jpeg', quality=85); shots += 1
+                await page.evaluate("__rr.timeScale = 6")
+        await page.wait_for_timeout(2500)
+        res = await page.evaluate("({ state: __rr.state, sim: __rr.sim.state, saved: __rr.sim.saved, hull: __rr.sim.boat.hull, time: __rr.sim.time, title: document.getElementById('eTitle').textContent })")
+        await page.screenshot(path=f'{OUT}/pc-end.jpg', type='jpeg', quality=80)
+        print('partie PC :', res)
+        assert res['state'] == 'end' and res['sim'] == 'done', 'la partie automatique ne se termine pas'
+        # pause, paramètres, parcours aléatoire
+        await page.click('#next'); await page.wait_for_timeout(1500)
+        await page.keyboard.down('ArrowUp'); await page.wait_for_timeout(2500); await page.keyboard.up('ArrowUp')
+        assert await page.evaluate("__rr.sim.boat.vf > 3 && __rr.sim.seed !== 94"), 'clavier ou parcours aléatoire inopérant'
+        await page.screenshot(path=f'{OUT}/pc-random.jpg', type='jpeg', quality=85)
+        await page.keyboard.press('Escape'); await page.wait_for_timeout(300)
+        assert await page.evaluate("__rr.state") == 'pause', 'pause inopérante'
+        await page.click('#pauseSettings'); await page.wait_for_timeout(200); await page.screenshot(path=f'{OUT}/pc-settings.jpg', type='jpeg', quality=80)
+        for q in ('low', 'medium'):
+            await page.click(f'.seg[data-setting=quality] [data-v={q}]'); await page.wait_for_timeout(700)
+        await page.click('#closeSettings'); await page.click('#resume'); await page.wait_for_timeout(800)
+        await page.screenshot(path=f'{OUT}/pc-medium.jpg', type='jpeg', quality=85)
+
+        # Mobile émulé : portrait puis paysage, commandes tactiles
+        for name, vp in (('portrait', {'width': 412, 'height': 915}), ('paysage', {'width': 915, 'height': 412})):
+            page = await session(b, url, name, errors, 'medium', viewport=vp, has_touch=True, is_mobile=True, device_scale_factor=2)
+            await page.tap('#playClassic'); await page.wait_for_timeout(500)
+            cdp = await page.context.new_cdp_session(page)
+            x, y = vp['width'] - 60, vp['height'] - 60      # bouton des gaz
+            await cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': x, 'y': y, 'id': 1}]})
+            await page.wait_for_timeout(600)
+            jx, jy = 90, vp['height'] - 150                 # joystick : poussée vers la droite
+            await cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': x, 'y': y, 'id': 1}, {'x': jx, 'y': jy, 'id': 2}]})
+            await cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': x, 'y': y, 'id': 1}, {'x': jx + 40, 'y': jy, 'id': 2}]})
+            await page.wait_for_timeout(1500)
+            st = await page.evaluate("({ vf: __rr.sim.boat.vf, st: __rr.sim.boat.st })")
+            await page.screenshot(path=f'{OUT}/{name}-play.jpg', type='jpeg', quality=85)
+            await cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+            print(f'tactile {name} :', st)
+            assert st['vf'] > 2, f'{name} : le bouton des gaz ne répond pas'
+            assert st['st'] < -0.2, f'{name} : le joystick ne répond pas'
+            for mode in ('buttons', 'swipe'):
+                await page.evaluate(f"__rr.pause(); document.querySelector('.seg[data-setting=controls] [data-v={mode}]').click(); __rr.resume()")
+                await page.wait_for_timeout(700); await page.screenshot(path=f'{OUT}/{name}-{mode}.jpg', type='jpeg', quality=80)
+        await b.close()
+    print('erreurs console :', errors or 'aucune')
+    assert not errors, 'erreurs console'
+    print('OK')
+
+asyncio.run(main())

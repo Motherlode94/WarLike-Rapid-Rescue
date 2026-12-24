@@ -1,0 +1,11 @@
+{
+  "name": "warlike-rapid-rescue",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "WarLike — Rapid Rescue : jeu de sauvetage nautique 3D, Web-first, sans étape de build.",
+  "scripts": {
+    "test": "node --test tests/sim.test.mjs",
+    "serve": "python3 -m http.server 8080"
+  }
+}
