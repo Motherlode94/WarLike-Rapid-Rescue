@@ -1,0 +1,61 @@
+{
+ "measured": "temps processeur du processus workerd local (utime + stime), pas un temps de réponse ; machine de développement, pas le matériel de Cloudflare",
+ "workerd": "workerd 2026-12-17\nv8 16.0.141.12",
+ "node": "v22.24.0",
+ "rows": [
+  {
+   "scenario": "Canyon, pneumatique",
+   "steps": 6669,
+   "bytes": 13967,
+   "warmCpuMs": 6.15,
+   "coldCpuMsMedian": 60,
+   "coldCpuMsMax": 70,
+   "emptyRequestCpuMs": 0
+  },
+  {
+   "scenario": "Ville, pneumatique",
+   "steps": 7425,
+   "bytes": 13768,
+   "warmCpuMs": 19.5,
+   "coldCpuMsMedian": 100,
+   "coldCpuMsMax": 110,
+   "emptyRequestCpuMs": 0
+  },
+  {
+   "scenario": "Tempête, pneumatique",
+   "steps": 6007,
+   "bytes": 10661,
+   "warmCpuMs": 15.35,
+   "coldCpuMsMedian": 110,
+   "coldCpuMsMax": 120,
+   "emptyRequestCpuMs": 0
+  },
+  {
+   "scenario": "Ville, sauvetage lourd amélioré (8 places, 16 bouées)",
+   "steps": 9736,
+   "bytes": 16780,
+   "warmCpuMs": 23.45,
+   "coldCpuMsMedian": 90,
+   "coldCpuMsMax": 100,
+   "emptyRequestCpuMs": 0.5
+  },
+  {
+   "scenario": "Tempête, aéroglisseur",
+   "steps": 8554,
+   "bytes": 17533,
+   "warmCpuMs": 21,
+   "coldCpuMsMedian": 120,
+   "coldCpuMsMax": 130,
+   "emptyRequestCpuMs": 0
+  },
+  {
+   "scenario": "Tempête difficile, courant fort, bateau rapide",
+   "steps": 5691,
+   "bytes": 11514,
+   "warmCpuMs": 18.25,
+   "coldCpuMsMedian": 110,
+   "coldCpuMsMax": 140,
+   "emptyRequestCpuMs": 0.5
+  }
+ ]
+}

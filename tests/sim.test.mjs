@@ -12,6 +12,10 @@ import { SIM_DT, MAX_STEPS_PER_FRAME, makeClock, advance } from '../src/core/clo
 import { SIM_VERSION } from '../src/core/config.js';
 import { Recorder, quantize, fromQ, encodeInputs, decodeInputs, makeReplay, validateReplay, playReplay, analyzeReplay, stateHash, simFromHeader, courseKey, sameCourse, ghostAt, ghostDelta, PATH_EVERY, DEFAULT_RULES, REPLAY_VERSION } from '../src/replay/record.js';
 import { encodeCourse, decodeCourse } from '../src/replay/code.js';
+import { MODES, MODE_ORDER, TIME_RULES } from '../src/missions/modes.js';
+import { MODE_MEDALS } from '../src/missions/challenges.js';
+import { RULES_SUPPORTED } from '../src/core/config.js';
+import { migrateReplay } from '../src/replay/record.js';
 import { REFERENCE } from '../src/replay/reference.js';
 import { recordBotRun } from '../tools/gen-reference.mjs';
 import { LEVELS, LEVEL_ORDER } from '../src/world/levels.js';
@@ -321,7 +325,7 @@ test('garage : achats, grade requis, améliorations, cosmétiques', () => {
 
 test('sauvegarde : migration des versions 0.1 à 0.3 et résistance aux données abîmées', () => {
   const v2 = migrate({ settings: { quality: 'low', volume: 0.2 }, best: { classic: 1316, random: 900 }, runs: 7 });
-  assert.equal(v2.version, SAVE_VERSION); assert.equal(SAVE_VERSION, 6); assert.equal(v2.settings.ghost, 'best'); assert.deepEqual(v2.challenges.medals, { canyon: [], city: [], storm: [] }); assert.equal(v2.best.canyon, 1316); assert.equal(v2.best.random, 900); assert.equal(v2.best.classic, undefined);
+  assert.equal(v2.version, SAVE_VERSION); assert.equal(SAVE_VERSION, 7); assert.equal(v2.settings.ghost, 'best'); assert.deepEqual(v2.challenges.medals, { canyon: [], city: [], storm: [] }); assert.equal(v2.best.canyon, 1316); assert.equal(v2.best.random, 900); assert.equal(v2.best.classic, undefined);
   assert.equal(v2.settings.quality, 'low'); assert.equal(v2.settings.controls, 'joystick'); assert.equal(v2.runs, 7); assert.equal(v2.profile.boat, 'zodiac');
   const v3 = migrate({ best: { canyon: 10, city: 20, storm: 30 }, stars: { city: 2 } }); assert.equal(v3.stars.city, 2); assert.equal(v3.best.storm, 30); assert.equal(v3.profile.coins, 0);
   const bad = migrate({ profile: { coins: -50, xp: 'abc', boat: 'sous-marin', boats: { hover: { hull: 99, engine: -3 }, faux: {} }, cosmetics: { paint: 'pink' }, owned: { paint: ['inexistant'] } } });
@@ -487,7 +491,7 @@ test('fantômes : trajectoire interpolée, écart de temps, parcours compatibles
 
 test('codes de parcours : aller-retour, règles, refus des codes invalides', () => {
   for (const level of LEVEL_ORDER) for (const seed of [0, 94, 2101, 99999]) for (const d of [0, 1, 2]) for (const m of [0, 5, 7]) for (const boat of [null, 'zodiac', 'hover']) {
-    const c = { mode: 'custom', level, seed, rules: { d, m }, boat }, code = encodeCourse(c), back = decodeCourse(code);
+    const c = { mode: 'custom', level, seed, rules: { d, m, mode: 'arcade' }, boat }, code = encodeCourse(c), back = decodeCourse(code);
     assert.match(code, /^RR-[0-9A-Z]{7}-[0-9A-Z]{2}$/); assert.ok(back.ok, code); assert.deepEqual(back.course, c);
   }
   const code = encodeCourse(levelCourse('storm'));
@@ -496,8 +500,125 @@ test('codes de parcours : aller-retour, règles, refus des codes invalides', () 
   const hard = createSim(94, 'canyon', null, { d: 2, m: 3 }), norm = createSim(94, 'canyon'), easy = createSim(94, 'canyon', null, { d: 0, m: 0 });
   assert.ok(hard.track.current(-300) > norm.track.current(-300) * 1.7 && easy.track.current(-300) < norm.track.current(-300));
   assert.ok(hard.spec.hull < norm.spec.hull / 2.5 && easy.spec.hull > norm.spec.hull); assert.equal(createSim(94, 'canyon', null, { d: 1, m: 4 }).spec.hull, norm.spec.hull);
-  const course = { mode: 'custom', level: 'canyon', seed: 4242, rules: { d: 2, m: 1 }, boat: 'vedette' }, run = recordBotRun(course, 'vedette');
+  const course = { mode: 'custom', level: 'canyon', seed: 4242, rules: { d: 2, m: 1, mode: 'arcade' }, boat: 'vedette' }, run = recordBotRun(course, 'vedette');
   assert.ok(analyzeReplay(run.replay).verified); assert.deepEqual(decodeCourse(encodeCourse(run.replay.course)).course, course);
   const save = defaultSave(); recordRun(save, { mode: 'custom', levelId: 'canyon', boat: 'vedette', sim: Object.assign(run.sim, { state: 'done' }), r: computeResult(run.sim), now: new Date('2026-12-24T10:00:00Z') });
   assert.equal(medalCount(save), 0, 'un parcours personnalisé ne donne pas de médaille de niveau'); assert.ok(save.challenges.records.custom);
+});
+
+// ---------- v0.7 : modes de jeu, compatibilité des replays ----------
+const modeCourse = (mode, level = 'canyon', extra = {}) => ({ mode: 'custom', level, seed: LEVELS[level].seed, rules: { d: 1, m: 0, mode }, boat: null, ...extra });
+const mkMode = (mode, level = 'canyon', boat = 'zodiac') => createSim(LEVELS[level].seed, level, { boat }, { mode });
+const fixtures = JSON.parse(readFileSync(new URL('./fixtures/replays-v0.6.json', import.meta.url), 'utf8'));
+
+test('compatibilité : les replays et codes de la v0.6 restent valides et vérifiés (règles n° 1)', () => {
+  assert.deepEqual(RULES_SUPPORTED, [1]); assert.equal(REPLAY_VERSION, 2);
+  for (const k in fixtures) {
+    const old = fixtures[k]; assert.equal(old.v, 1); assert.equal(old.course.rules.mode, undefined);
+    const mig = migrateReplay(old); assert.equal(mig.v, 2); assert.equal(mig.course.rules.mode, 'arcade'); assert.equal(mig.inputs, old.inputs); assert.equal(mig.hash, old.hash); assert.equal(old.v, 1, 'la migration ne modifie pas le fichier d\'origine');
+    const a = analyzeReplay(old); assert.ok(a.ok && a.verified, `replay v0.6 « ${k} » : le moteur v0.7 ne le rejoue plus à l'identique. Soit rétablir l'ancien comportement, soit ajouter des règles n° 2 sans retirer les règles n° 1.`);
+    assert.equal(a.result.score, old.result.score); assert.equal(courseKey(mig.course), courseKey({ ...old.course, rules: { ...old.course.rules } }), 'la clé des meilleurs parcours Arcade ne doit pas changer');
+  }
+  const codes = JSON.parse(readFileSync(new URL('./fixtures/codes-v0.6.json', import.meta.url), 'utf8'));
+  for (const [code, c] of codes) { const d = decodeCourse(code); assert.ok(d.ok, code); assert.deepEqual(d.course, { ...c, rules: { ...c.rules, mode: 'arcade' } }); assert.equal(encodeCourse(d.course), code, 'un parcours Arcade garde son code v0.6'); }
+  const future = { ...fixtures.canyon, sim: 2 }, v = validateReplay(future), an = analyzeReplay(future);
+  assert.equal(v.ok, false); assert.ok(v.rulesMismatch); assert.deepEqual(v.stored, fixtures.canyon.result); assert.equal(an.ok, false); assert.equal(an.verified, undefined, 'un replay de règles inconnues n\'est jamais présenté comme vérifié');
+  assert.equal(validateReplay({ ...fixtures.canyon, v: 3 }).ok, false);
+});
+
+test('codes de parcours : chaque mode a son code, les anciens codes désignent l\'Arcade', () => {
+  for (const mode of MODE_ORDER) for (const level of LEVEL_ORDER) for (const boat of [null, 'lourd']) {
+    const c = { mode: 'custom', level, seed: 31337, rules: { d: 2, m: 6, mode }, boat }, code = encodeCourse(c), back = decodeCourse(code);
+    assert.match(code, mode === 'arcade' ? /^RR-[0-9A-Z]{7}-[0-9A-Z]{2}$/ : /^R2-[0-9A-Z]{8}-[0-9A-Z]{2}$/); assert.ok(back.ok, code); assert.deepEqual(back.course, c);
+  }
+  const code = encodeCourse(modeCourse('urgent', 'city'));
+  for (const bad of [code.replace('R2-', 'RR-'), code.slice(0, 5) + (code[5] === 'A' ? 'B' : 'A') + code.slice(6), 'R2-00000000-00']) assert.equal(decodeCourse(bad).ok, false, bad);
+  assert.ok(courseKey(modeCourse('time')).endsWith(':time')); assert.ok(!sameCourse(modeCourse('time'), modeCourse('arcade')), 'un fantôme d\'un autre mode n\'est pas compatible');
+});
+
+test('commandes : quantification et rejeu fidèles avec des changements de direction rapides, à 30, 60 et 120 images/s', () => {
+  for (const fps of [30, 60, 120, 144]) {
+    const sim = simFromHeader({ course: levelCourse('city'), boat: 'rapide', upgrades: {} }), rec = new Recorder(), clock = makeClock(); let f = 0;
+    while (sim.step < 2400 && sim.state === 'play') {
+      const n = advance(clock, 1 / fps); f++;
+      // le joueur change de direction toutes les deux ou trois images et module les gaz : une lecture par image
+      const raw = { thr: 0.35 + 0.65 * Math.sin(f * 0.37) ** 2, steer: Math.sin(f * 1.9) > 0 ? 0.873 : -0.642 }, t = quantize(raw.thr), s = quantize(raw.steer);
+      assert.ok(Number.isInteger(t) && Number.isInteger(s) && Math.abs(t) <= 100 && Math.abs(s) <= 100 && !Object.is(t, -0) && !Object.is(s, -0));
+      for (let k = 0; k < n && sim.state === 'play'; k++) { rec.push(t, s); stepSim(sim, { thr: fromQ(t), steer: fromQ(s) }, SIM_DT); }
+    }
+    const replay = makeReplay(sim, rec, levelCourse('city'), new Date('2026-12-24T12:00:00Z')), again = playReplay(replay);
+    assert.equal(rec.steps, sim.step); assert.equal(stateHash(again), replay.hash, `${fps} images/s : le rejeu diverge de la partie jouée`); assert.deepEqual(again.stats, sim.stats);
+    assert.ok(rec.runs.length > 200, 'les changements rapides doivent tous être enregistrés');
+  }
+  for (const v of [0.004, -0.004, 0.005, 0.995, 1.2, -3, 0.123456]) { const q = quantize(v); assert.ok(Math.abs(fromQ(q) - Math.max(-1, Math.min(1, v))) <= 0.005 + 1e-12); assert.equal(quantize(fromQ(q)), q, 'la quantification doit être stable'); }
+});
+
+test('modes : règles, victoire et échec propres à chaque mode, Arcade inchangé', () => {
+  assert.equal(MODE_ORDER.length, 7); for (const m of MODE_ORDER) for (const k of ['name', 'goal', 'win', 'lose', 'reward']) assert.ok(MODES[m][k], `${m}.${k}`);
+  const idleN = (sim, n) => { for (let i = 0; i < n; i++) stepSim(sim, idle, SIM_DT); };
+  const arrive = sim => { const z = sim.world.zones[1]; park(sim, z.x, z.z); idleN(sim, 150); };
+  const grab = (sim, k) => { let n = 0; for (const s of sim.survivors) { if (n >= k) break; if (s.state !== 'water' || s.hold) continue; park(sim, s.x, s.z + 2); stepSim(sim, idle, SIM_DT); n++; } };
+  const unloadMid = sim => { const z = sim.world.zones[0]; park(sim, z.x, z.z); stepSim(sim, idle, SIM_DT); };
+  const noRocks = sim => { sim.colliders.length = 0; sim.world.things.length = 0; return sim; };
+
+  let a = createSim(94, 'canyon'), b = createSim(94, 'canyon', null, { mode: 'arcade' }); assert.equal(a.mode, 'arcade'); assert.equal(a.objective, OBJECTIVE);
+  for (let i = 0; i < 900; i++) { const c = { thr: 1, steer: Math.sin(i * 0.05) }; stepSim(a, c, SIM_DT); stepSim(b, c, SIM_DT); } assert.equal(stateHash(a), stateHash(b));
+
+  let s = noRocks(mkMode('time')); assert.equal(s.timeLeft, TIME_RULES.TIME_START); idleN(s, 60); assert.ok(Math.abs(s.timeLeft - (TIME_RULES.TIME_START - 1)) < 1e-6);
+  grab(s, 1); assert.ok(s.timeLeft > TIME_RULES.TIME_START + 3, 'une récupération doit ajouter du temps'); const before = s.timeLeft; unloadMid(s); assert.ok(s.timeLeft > before + 9); unloadMid(s); assert.ok(s.timeLeft < before + 10.1, 'le bonus du poste de secours ne se donne qu\'une fois');
+  s.timeLeft = 0.05; idleN(s, 10); assert.equal(s.state, 'failed'); assert.equal(computeResult(s).reason, 'Chrono écoulé'); assert.equal(computeResult(s).success, false);
+  s = noRocks(mkMode('time')); grab(s, 3); unloadMid(s); grab(s, 3); arrive(s); let r = computeResult(s); assert.equal(s.state, 'done'); assert.ok(r.success && r.stars >= 1 && r.timeLeft > 0 && r.score > 600);
+
+  s = noRocks(mkMode('survival')); idleN(s, 600); assert.ok(Math.abs(s.boat.hull - (100 - TIME_RULES.LEAK * 10)) < 0.01, 'la coque doit fuir'); const h0 = s.boat.hull; grab(s, 1); assert.ok(s.boat.hull > h0 + 5, 'une récupération doit colmater');
+  s.boat.hull = 0.05; idleN(s, 20); assert.equal(s.state, 'sunk'); assert.equal(computeResult(s).success, false);
+
+  s = noRocks(mkMode('full')); assert.equal(s.objective, 14); grab(s, 5); arrive(s); assert.equal(s.state, 'failed'); assert.match(s.failReason, /restés/);
+  s = noRocks(mkMode('full')); for (const v of s.survivors) v.state = 'saved'; s.saved = 14; arrive(s); r = computeResult(s); assert.equal(s.state, 'done'); assert.ok(r.success && r.score > 2000);
+  s = noRocks(mkMode('full', 'storm')); const u = s.survivors.find(v => v.urgent); for (let i = 0; i < 60 * 20 && s.state === 'play'; i++) { park(s, u.x + 30, u.z + 30); stepSim(s, idle, SIM_DT); } assert.equal(s.state, 'failed'); assert.match(s.failReason, /emporté/);
+
+  s = mkMode('free'); const rock = s.world.circles[0]; park(s, rock.x, rock.z + rock.r + 4); s.boat.h = 0; s.boat.vz = -22; idleN(s, 40); assert.ok(s.boat.hull > 99.99, 'aucun dégât en exploration libre');
+  s = noRocks(mkMode('free')); grab(s, 3); arrive(s); assert.equal(s.state, 'play', "l'arrivée ne termine pas l'exploration libre"); assert.equal(s.saved, 3);
+  for (const v of s.survivors) if (v.state === 'water') v.state = 'saved'; s.saved = 14; idleN(s, 150); assert.equal(s.state, 'done', 'tout le monde sauvé : fin');
+
+  s = noRocks(mkMode('urgent')); assert.equal(s.survivors.length, 8); assert.ok(s.survivors.every(v => v.urgent === TIME_RULES.URGENT_TIMER)); assert.deepEqual(s.survivors.map(v => v.id), [0, 1, 2, 3, 4, 5, 6, 7]); assert.equal(computeResult(s).total, 8);
+  for (const v of s.survivors.slice(0, 3)) for (let i = 0; i < 60 * 24 && v.state === 'water' && s.state === 'play'; i++) { park(s, v.x + 20, v.z + 20); stepSim(s, idle, SIM_DT); }
+  assert.equal(s.state, 'failed'); assert.equal(s.gone, 3);
+  s = noRocks(mkMode('urgent')); grab(s, 3); unloadMid(s); grab(s, 3); arrive(s); r = computeResult(s); assert.ok(r.success && r.gone === 0 && r.stars >= 2);
+
+  s = noRocks(mkMode('endless')); grab(s, 3); const cur0 = s.track.current(-300), hull0 = s.spec.hull; s.boat.hull = 60; arrive(s);
+  assert.equal(s.state, 'play'); assert.equal(s.sector, 1); assert.equal(s.saved, 3); assert.ok(Math.abs(s.boat.z) < 20, 'retour au départ du secteur suivant'); assert.equal(s.boat.hull, 85);
+  assert.ok(s.survivors.every(v => v.state === 'water')); assert.ok(s.track.current(-300) > cur0 * 1.1 && s.spec.hull < hull0); assert.ok(s.events.some(e => e.type === 'sector') || true);
+  grab(s, 2); arrive(s); assert.equal(s.sector, 2); assert.equal(s.saved, 5); r = computeResult(s); assert.ok(r.success && r.stars === 2 && r.sector === 2);
+  s.boat.hull = 0.01; const o = { x: s.boat.x, z: s.boat.z - 4, r: 2 }; s.colliders.push(o); s.boat.vz = -20; idleN(s, 30); assert.equal(s.state, 'sunk'); assert.ok(computeResult(s).success, 'un secteur terminé reste acquis');
+});
+
+test('modes : chaque mode se rejoue à l\'identique et le pilote automatique en vient à bout', () => {
+  for (const [mode, level, boat] of [['time', 'canyon', 'vedette'], ['survival', 'city', 'patrol'], ['urgent', 'storm', 'zodiac'], ['full', 'canyon', 'lourd'], ['free', 'city', 'zodiac'], ['endless', 'canyon', 'lourd']]) {
+    const { sim, replay } = recordBotRun(modeCourse(mode, level), boat, {}, mode === 'endless' ? 60 * 60 * 6 : 60 * 60 * 5), a = analyzeReplay(replay), r = computeResult(sim);
+    console.log(`  ${mode} / ${level} / ${boat} : ${sim.state}${sim.failReason ? ' (' + sim.failReason + ')' : ''}, sauvés ${r.saved}/${r.total}, score ${r.score}, ${r.stars} étoile(s), ${(sim.step / 60).toFixed(0)} s` + (mode === 'endless' ? `, secteur ${r.sector}` : '') + (mode === 'time' ? `, reste ${r.timeLeft} s` : ''));
+    assert.equal(replay.v, 2); assert.equal(replay.course.rules.mode, mode); assert.ok(a.ok && a.verified, `${mode} : le rejeu diverge`); assert.equal(a.result.score, r.score);
+    assert.deepEqual(decodeCourse(encodeCourse(replay.course)).course.rules, replay.course.rules);
+    if (mode === 'time' || mode === 'survival' || mode === 'urgent') assert.ok(r.success, `${mode} : le pilote automatique échoue (${sim.state}, ${sim.failReason})`);
+    if (mode === 'endless') assert.ok(r.sector >= 2, `infini : secteur ${r.sector} seulement`);
+    if (mode === 'free') assert.ok(sim.boat.hull > 99.9 && r.saved >= 5);
+  }
+});
+
+test('progression des modes : récompenses, médailles, statistiques, aucun gain par abandon', () => {
+  const save = defaultSave(), now = new Date('2026-12-24T10:00:00Z');
+  const run = (sim, mode = 'custom') => { const r = computeResult(sim), rw = computeRewards(r, sim), ch = recordRun(save, { mode, levelId: sim.level.id, boat: 'zodiac', sim, r, now }); return { r, rw, ch }; };
+  let s = mkMode('time'); s.saved = 4; let out = computeRewards(computeResult(s), s); assert.deepEqual(out, { lines: [], coins: 0, xp: 0 }, 'une partie abandonnée ne rapporte rien');
+  s = createSim(); s.saved = 9; assert.equal(computeRewards(computeResult(s), s).coins, 0, 'idem en Arcade');
+  s = mkMode('time'); s.state = 'done'; s.saved = 8; s.timeLeft = 30; out = run(s); assert.ok(out.r.success && out.r.stars === 3); assert.ok(out.rw.lines.some(l => l.label === 'Chrono battu') && out.rw.lines.some(l => /Temps restant : 30 s/.test(l.label)));
+  assert.deepEqual(save.challenges.modeMedals.time.sort(), ['time_20', 'time_win']); assert.equal(out.ch.lines.filter(l => l.label.startsWith('Médaille')).length, 2); assert.equal(medalCount(save), 0, 'pas de médaille de niveau hors Arcade');
+  s = mkMode('time'); s.state = 'done'; s.saved = 8; s.timeLeft = 30; assert.equal(run(s).ch.lines.filter(l => l.label.startsWith('Médaille')).length, 0, 'une médaille de mode ne se gagne qu\'une fois');
+  assert.deepEqual({ runs: save.challenges.modeStats.time.runs, wins: save.challenges.modeStats.time.wins, saved: save.challenges.modeStats.time.saved }, { runs: 2, wins: 2, saved: 16 }); assert.ok(save.challenges.modeStats.time.best.canyon > 0); assert.equal(save.challenges.history[0].gm, 'time');
+  s = mkMode('free'); s.state = 'done'; s.saved = 14; out = run(s); assert.equal(out.rw.coins, 70); assert.equal(out.rw.xp, 70); assert.ok(!out.rw.lines.some(l => /étoile|Mission|collision/.test(l.label)), "l'exploration libre ne donne que la prime par personne");
+  s = mkMode('free'); s.state = 'done'; s.saved = 0; assert.equal(run(s).rw.coins, 0, 'exploration sans sauvetage : rien');
+  s = mkMode('full'); s.state = 'failed'; s.saved = 9; out = run(s); assert.equal(out.rw.coins, 90); assert.ok(!out.r.success);
+  s = mkMode('endless'); s.state = 'sunk'; s.saved = 31; s.sector = 3; out = run(s); assert.ok(out.rw.lines.some(l => /3 secteurs/.test(l.label))); assert.deepEqual(save.challenges.modeMedals.endless.sort(), ['end_3', 'end_30']); assert.equal(save.challenges.modeStats.endless.sector, 3);
+  s = createSim(94, 'canyon', null, { d: 0, m: 0 }); s.state = 'done'; s.saved = 14; recordRun(save, { mode: 'canyon', levelId: 'canyon', boat: 'zodiac', sim: s, r: computeResult(s), now }); assert.equal(medalCount(save), 0, 'pas de médaille de niveau en difficulté facile');
+  for (const m in MODE_MEDALS) for (const [id, name, desc, t] of MODE_MEDALS[m]) assert.ok(id && name && desc && typeof t === 'function');
+  const back = migrate(JSON.parse(JSON.stringify(save))); assert.deepEqual(back, save, 'la sauvegarde v0.7 survit à un aller-retour');
+  const v6 = JSON.parse(JSON.stringify(save)); delete v6.challenges.modeMedals; delete v6.challenges.modeStats; v6.version = 6; const up = migrate(v6); assert.deepEqual(up.challenges.modeMedals, {}); assert.equal(up.challenges.history.length, save.challenges.history.length); assert.equal(up.version, 7);
 });

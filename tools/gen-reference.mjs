@@ -10,7 +10,7 @@ import { botInput } from '../tests/bot.mjs';
 
 export function recordBotRun(course, boat = 'zodiac', upgrades = {}, maxSteps = 60 * 60 * 8) {
   const sim = simFromHeader({ course, boat, upgrades }), rec = new Recorder(), mem = {};
-  while (sim.state !== 'done' && sim.state !== 'sunk' && sim.step < maxSteps) {
+  while (sim.state !== 'done' && sim.state !== 'sunk' && sim.state !== 'failed' && sim.step < maxSteps) {
     const i = botInput(sim, mem), t = quantize(i.thr), s = quantize(i.steer);
     rec.push(t, s); stepSim(sim, { thr: fromQ(t), steer: fromQ(s) }, SIM_DT);
   }

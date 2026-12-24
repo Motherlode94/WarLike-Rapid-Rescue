@@ -1,0 +1,105 @@
+{
+ "version": "0.6.0",
+ "renderer": "Chrome sans \u00e9cran, SwiftShader (rendu logiciel), 1280\u00d7720",
+ "rows": [
+  {
+   "level": "canyon",
+   "quality": "low",
+   "startCalls": 334,
+   "startTriangles": 26792,
+   "calls": 162,
+   "triangles": 20023,
+   "frameMs": 95.8,
+   "worstMs": 133.2,
+   "memMb": 21
+  },
+  {
+   "level": "canyon",
+   "quality": "medium",
+   "startCalls": 372,
+   "startTriangles": 56020,
+   "calls": 180,
+   "triangles": 48423,
+   "frameMs": 123.6,
+   "worstMs": 150.1,
+   "memMb": 14
+  },
+  {
+   "level": "canyon",
+   "quality": "high",
+   "startCalls": 373,
+   "startTriangles": 95388,
+   "calls": 184,
+   "triangles": 87905,
+   "frameMs": 148.8,
+   "worstMs": 183.3,
+   "memMb": 12
+  },
+  {
+   "level": "city",
+   "quality": "low",
+   "startCalls": 399,
+   "startTriangles": 24574,
+   "calls": 195,
+   "triangles": 17187,
+   "frameMs": 94.5,
+   "worstMs": 116.8,
+   "memMb": 19
+  },
+  {
+   "level": "city",
+   "quality": "medium",
+   "startCalls": 418,
+   "startTriangles": 44836,
+   "calls": 207,
+   "triangles": 37109,
+   "frameMs": 123.6,
+   "worstMs": 183.3,
+   "memMb": 18
+  },
+  {
+   "level": "city",
+   "quality": "high",
+   "startCalls": 418,
+   "startTriangles": 79216,
+   "calls": 204,
+   "triangles": 71409,
+   "frameMs": 156.4,
+   "worstMs": 249.9,
+   "memMb": 14
+  },
+  {
+   "level": "storm",
+   "quality": "low",
+   "startCalls": 476,
+   "startTriangles": 33505,
+   "calls": 214,
+   "triangles": 25724,
+   "frameMs": 82.1,
+   "worstMs": 116.7,
+   "memMb": 19
+  },
+  {
+   "level": "storm",
+   "quality": "medium",
+   "startCalls": 538,
+   "startTriangles": 69411,
+   "calls": 238,
+   "triangles": 60877,
+   "frameMs": 113.4,
+   "worstMs": 150,
+   "memMb": 21
+  },
+  {
+   "level": "storm",
+   "quality": "high",
+   "startCalls": 566,
+   "startTriangles": 112519,
+   "calls": 251,
+   "triangles": 103936,
+   "frameMs": 143.7,
+   "worstMs": 183.4,
+   "memMb": 26
+  }
+ ]
+}

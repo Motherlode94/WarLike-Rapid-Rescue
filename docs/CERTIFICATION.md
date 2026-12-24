@@ -1,17 +1,23 @@
-# RR.CERT.01 — État de la certification (v0.6)
+# RR.CERT.01 — État de la certification (v0.7)
 
 **Aucune plateforme n'est certifiée.** Tout ce qui suit a été vérifié par des tests automatisés sous Node et dans Chrome sans écran, avec un rendu logiciel. Aucun essai n'a été fait sur un téléphone, une tablette, une manette ou un écran tactile réels.
 
 Trois niveaux de preuve, à ne pas confondre :
 
-- **Automatisé** : `npm test` (31 tests de simulation, sans navigateur).
-- **Émulé** : `python3 tests/browser-smoke.py` (Chrome sans écran, rendu logiciel SwiftShader, écrans tactiles et tailles de téléphone simulés).
+- **Automatisé** : `npm test` (37 tests de simulation, sans navigateur : les 31 de la v0.6 et 6 nouveaux).
+- **Émulé** : `python3 tests/browser-smoke.py` et `python3 tests/browser-modes.py` (Chrome sans écran, rendu logiciel SwiftShader, écrans tactiles et tailles de téléphone simulés).
 - **Physique** : essai par une personne sur un appareil réel. **Colonne vide partout pour l'instant.**
 
 | Vérification | Automatisé | Émulé | Physique |
 | --- | --- | --- | --- |
 | Trois niveaux × six bateaux terminés | Oui, pilote automatique (18 parties) | Trois niveaux joués en entier, deux bateaux | Non testé |
-| Sauvegardes et migrations (v0.1 à v0.6, données abîmées) | Oui | Rechargement de page avec progression conservée | Non testé |
+| Sept modes de jeu : règles, victoire, échec, rejeu identique | Oui (chaque mode, pilote automatique) | Une partie par mode, sur les trois niveaux et les six bateaux répartis ; écran des modes ; fin volontaire de l'exploration libre | Non testé |
+| Récompenses des modes, absence de gain par abandon | Oui | Exploration libre sans sauvetage : aucun gain | Non testé |
+| Replays et codes de la v0.6 | Oui (6 replays vérifiés, 36 codes) | Replay v0.6 importé et rejoué | Non testé |
+| Simulation identique quel que soit le profil graphique | Par construction (simulation sans rendu) | Même empreinte en profil bas et élevé | Non testé |
+| Perte et restauration du contexte WebGL | — | Perte provoquée par `WEBGL_lose_context` : pause, enregistrement, reprise de l'affichage | **Non testé** : perte réelle sur téléphone |
+| Diagnostic et export | — | Oui | **Aucun export réel** |
+| Sauvegardes et migrations (v0.1 à v0.7, données abîmées) | Oui | Rechargement de page avec progression conservée | Non testé |
 | Achats, améliorations, cosmétiques | Oui | Oui (garage, achat, amélioration, apparence) | Non testé |
 | Missions, médailles, parcours du jour | Oui | Oui | Non testé |
 | Clavier | — | Oui (gaz, pause) | Non testé |
@@ -27,6 +33,7 @@ Trois niveaux de preuve, à ne pas confondre :
 | Fantômes et codes de parcours | Oui | Oui | Non testé |
 | Panneau `?fps`, bancs, export | — | Oui | **Aucun relevé réel** |
 | 30 images/s stables, 60 visées | — | Non mesurable (rendu logiciel) | **Non mesuré** |
+| Appels de dessin et triangles, 3 niveaux × 3 profils | — | Mesurés avant et après (`docs/PERFORMANCE.md`) | Non relevés |
 | Mémoire | — | Non relevée | **Non mesurée** |
 | Déterminisme entre navigateurs (Chrome, Firefox, Safari) | V8 seulement | Chrome seulement | **Non testé** |
 
@@ -34,7 +41,7 @@ Trois niveaux de preuve, à ne pas confondre :
 
 Sur chaque appareil (au moins un Android d'entrée de gamme, un Android milieu de gamme, une tablette, un PC) :
 
-1. Ouvrir `https://warlike-rapid-rescue.pages.dev/?fps`, jouer les trois niveaux en profil automatique, lancer « Banc simulation » puis « Banc rendu », puis « Exporter » et conserver le fichier.
+1. Ouvrir `https://warlike-rapid-rescue.pages.dev/?fps`, jouer les trois niveaux et au moins une partie de chaque mode en profil automatique, lancer « Banc simulation » puis « Banc rendu », puis « Exporter » et conserver le fichier.
 2. Essayer les trois modes tactiles en portrait et en paysage.
 3. En pleine partie : verrouiller l'écran dix secondes, puis changer d'application, puis recharger la page. Vérifier la pause et la proposition de reprise.
 4. Installer l'application (menu du navigateur, « Ajouter à l'écran d'accueil »), couper le réseau, la relancer.

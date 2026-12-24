@@ -1,5 +1,6 @@
 // Zones sécurisées : anneau lumineux, faisceau, ponton de débarquement, panneau.
 import * as THREE from '../three.js';
+import { mergeStatic } from '../rendering/merge.js';
 
 function sign(text) {
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128;
@@ -15,7 +16,7 @@ export function buildZones(world) {
   const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; group.add(m); return m; };
   for (const zn of world.zones) {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(zn.r, 0.4, 8, 56), new THREE.MeshStandardMaterial({ color: 0x3ddc84, emissive: 0x1fa85c, emissiveIntensity: 1.2 }));
-    ring.rotation.x = Math.PI / 2; ring.position.set(zn.x, 0.2, zn.z); group.add(ring); rings.push(ring);
+    ring.rotation.x = Math.PI / 2; ring.position.set(zn.x, 0.2, zn.z); ring.userData.dyn = true; group.add(ring); rings.push(ring);
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(zn.r, zn.r, 34, 36, 1, true),
       new THREE.MeshBasicMaterial({ color: 0x3ddc84, transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false }));
     beam.position.set(zn.x, 17, zn.z); beam.renderOrder = 6; group.add(beam);
@@ -28,5 +29,6 @@ export function buildZones(world) {
     board.rotation.y = alongZ ? -Math.PI / 2 : 0; board.castShadow = false;
     for (const o of [-2.6, 2.6]) add(new THREE.CylinderGeometry(0.1, 0.1, 3.6, 5), wood, d.x + (alongZ ? 0.6 : o), 2.5, d.z + (alongZ ? o : -1.2));
   }
+  mergeStatic(group);
   return { group, update(t) { for (const r of rings) r.scale.setScalar(1 + Math.sin(t * 3) * 0.015); } };
 }

@@ -74,7 +74,7 @@ void main(){
   #else
     float fo = 0.5 + 0.5 * sin(p.y * 1.7 + t * 2.0);
   #endif
-  float foam = smoothstep(0.2, -0.7, d + fo - 0.5);     // écume sur les berges
+  float foam = smoothstep(0.75, -0.15, d + fo - 0.5);     // écume sur les berges
   col = mix(col, vec3(1.0), foam * 0.85);
   float alpha = max(mix(0.74, 0.97, shallow), foam);
   float fog = smoothstep(uFogNear, uFogFar, distance(cameraPosition, vWorld));

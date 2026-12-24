@@ -58,6 +58,18 @@ Un seul fichier HTML : bateau pilotable, canyon, naufragés, bouées remorquées
 | RR.CERT.01 Compatibilité | Matrice dans `docs/CERTIFICATION.md`, tests émulés étendus | Émulé : fait. **Physique : rien** |
 | RR.21 Étude serveur | Coût du rejeu mesuré localement, architectures comparées | Étude seule, rien de créé |
 
+## v0.7 — modes de jeu, compatibilité, optimisation graphique, diagnostic (publié)
+
+| Lot | Contenu | État |
+| --- | --- | --- |
+| RR.18 Modes | Arcade, Contre-la-montre, Survie, Sauvetage intégral, Exploration libre, Intervention d'urgence, Sauvetage infini ; un seul moteur, les modes sont des règles | Fait. Équilibrage au pilote automatique seulement |
+| RR.18a Menu | Écran « Modes de jeu » : mode, niveau, bateau, difficulté, modificateurs, objectifs, record personnel, récompenses, code | Fait |
+| RR.18b Progression | Récompenses, médailles, statistiques et historique par mode ; aucun gain par abandon ni par reprise ; exploration libre bornée ; tarifs du garage inchangés | Fait |
+| RR.20e Compatibilité | Format et règles versionnés séparément, migration des replays v0.6, codes v0.6 valables, incompatibilités réelles signalées « non vérifiable », quantification testée à 30, 60 et 120 images/s avec changements rapides | Fait |
+| RR.PERF.02 Graphismes | Fusion de géométries, partage de matériaux, élimination par tronçon et par distance, ombres une image sur deux ; mesures avant/après sur 3 niveaux × 3 profils | Fait. Appels de dessin divisés par 3 à 4. LOD et réflexions étudiés, non retenus. **Aucun relevé sur appareil réel** |
+| RR.FIX Diagnostic | Position, vitesse, collisions, corrections, pénétration, pas par image, changements de résolution, anomalies, export avec journal de partie ; restauration du contexte WebGL sans rechargement | Outils faits. **Cause des à-coups du bateau non identifiée** |
+| RR.21 Étude | Rejeu mesuré dans workerd local ; étude du classement par Durable Object SQLite, scores provisoires et vérification différée | Étude seule, rien de créé chez Cloudflare |
+
 ## À valider sur appareils réels
 
 Voir `docs/CERTIFICATION.md`. Aucune plateforme n'est certifiée tant que ces essais ne sont pas faits :
@@ -67,13 +79,15 @@ Voir `docs/CERTIFICATION.md`. Aucune plateforme n'est certifiée tant que ces es
 3. Une vraie manette.
 4. Mise en veille, appel entrant, changement d'application en pleine partie, puis reprise.
 5. Un replay enregistré sur un navigateur et rejoué sur un autre moteur.
+6. Les sept modes au doigt : lisibilité du chrono et des indications, durée des parties.
+7. Un export du diagnostic pendant un à-coup du bateau, s'il se reproduit.
 
 ## Suite prévue
 
 | Version | Lot | Contenu |
 | --- | --- | --- |
 | à planifier | RR.20 (reste) | Carte de résultat exportable en image, comparaison côte à côte de deux replays |
-| 0.7 | RR.18 Modes de jeu | Contre-la-montre, survie, sauvetage intégral, parcours infini, puis exploration libre, missions d'urgence, campagne |
+| à planifier | RR.18 (reste) | Campagne ; équilibrage des modes par des joueurs ; modificateurs propres aux modes |
 | 0.7+ | RR.19 Simulation aquatique | Courants variables, vagues plus fortes, météo changeante, réactions des passagers, en gardant les profils graphiques modestes |
 | 0.8+ | RR.14 à RR.17 Environnements | Arctique (icebergs dérivants, glace à briser, brouillard), Jungle (cascades, lianes, rapides), Port industriel (cargos en manœuvre, conteneurs flottants, grues), Naufrage (évacuation massive, coque qui s'incline, canots). Chaque niveau apporte ses mécaniques |
 | plus tard | RR.21 Comptes et classements | Après décision du propriétaire : voir `docs/ONLINE-ARCHITECTURE.md` |

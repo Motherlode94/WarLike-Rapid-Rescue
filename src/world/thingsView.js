@@ -2,6 +2,7 @@
 // écluses, tourbillons, geysers, câbles, voitures, objets, slalom, rafales, foudre,
 // tremplins, requins, vagues, pluie.
 import * as THREE from '../three.js';
+import { mergeStatic } from '../rendering/merge.js';
 
 const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.8, ...o });
 const glow = (color, opacity = 1) => new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity >= 1, side: THREE.DoubleSide });
@@ -29,21 +30,24 @@ function dogMesh() {
 
 export function buildThings(sim, boatView, fx, quality) {
   const group = new THREE.Group(), updaters = [], { track, world } = sim;
-  const add = (geo, mat, x, y, z, parent = group) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m; };
-  const flat = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.renderOrder = 2; group.add(m); return m; };
+  const stat = new THREE.Group(), tgs = []; group.add(stat); let cur = group;      // stat : parties immobiles, fusionnées à la fin
+  const add = (geo, mat, x, y, z, parent = cur) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m; };
+  const flat = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.renderOrder = 2; cur.add(m); return m; };
   const concrete = std(0x8d9399), wood = std(0x9c6b3f), steel = std(0x4b5560, { metalness: 0.4 });
   let dogsShown = 0;
 
   for (const th of world.things) {
+    // Un groupe par mécanique : masqué en entier quand il est hors de portée de vue.
+    cur = new THREE.Group(); cur.userData = { th, z: th.z !== undefined ? th.z : (th.z0 + th.z1) / 2, span: th.z0 !== undefined && th.z === undefined ? (th.z0 - th.z1) / 2 : 0 }; group.add(cur); tgs.push(cur);
     switch (th.type) {
       case 'pillars': {
-        for (const x of th.xs) add(new THREE.CylinderGeometry(1.2, 1.35, 20, 10), concrete, x, 7, th.z);
-        add(new THREE.BoxGeometry(th.w * 2 + 30, 1.2, 7), concrete, th.c, 16.5, th.z);
-        for (const s of [-1, 1]) add(new THREE.BoxGeometry(th.w * 2 + 30, 0.9, 0.3), steel, th.c, 17.5, th.z + s * 3.3);
+        for (const x of th.xs) add(new THREE.CylinderGeometry(1.2, 1.35, 20, 10), concrete, x, 7, th.z, stat);
+        add(new THREE.BoxGeometry(th.w * 2 + 30, 1.2, 7), concrete, th.c, 16.5, th.z, stat);
+        for (const s of [-1, 1]) add(new THREE.BoxGeometry(th.w * 2 + 30, 0.9, 0.3), steel, th.c, 17.5, th.z + s * 3.3, stat);
         break;
       }
       case 'roof': {
-        const g = new THREE.Group(); g.position.set(th.x, 0, th.z); g.rotation.y = th.yaw; group.add(g);
+        const g = new THREE.Group(); g.position.set(th.x, 0, th.z); g.rotation.y = th.yaw; stat.add(g);
         add(new THREE.BoxGeometry(3.6, 1.2, 3.6), std(0xd8cfc0), 0, 0.2, 0, g);
         for (const s of [-1, 1]) { const m = add(new THREE.BoxGeometry(2.3, 0.18, 4), std(0xa8452f), s * 0.95, 1.1, 0, g); m.rotation.z = -s * 0.5; }
         add(new THREE.BoxGeometry(0.5, 0.9, 0.5), std(0x7a3a2a), 1.0, 1.5, -1.0, g);
@@ -57,8 +61,8 @@ export function buildThings(sim, boatView, fx, quality) {
       case 'gate': {
         for (const s of [-1, 1]) {                         // murs en entonnoir, puis montant de porte
           const dx = th.w + 3 - th.half, len = Math.hypot(dx, dx * th.slope);
-          const wall = add(new THREE.BoxGeometry(len, 3.4, 1.6), concrete, th.x + s * (th.half + dx / 2), 1.2, th.z + dx * th.slope / 2); wall.rotation.y = -s * Math.atan(th.slope);
-          add(new THREE.BoxGeometry(1.6, 5.5, 2), concrete, th.x + s * (th.half + 0.8), 2.2, th.z);
+          const wall = add(new THREE.BoxGeometry(len, 3.4, 1.6), concrete, th.x + s * (th.half + dx / 2), 1.2, th.z + dx * th.slope / 2, stat); wall.rotation.y = -s * Math.atan(th.slope);
+          add(new THREE.BoxGeometry(1.6, 5.5, 2), concrete, th.x + s * (th.half + 0.8), 2.2, th.z, stat);
         }
         const leaves = [-1, 1].map(s => add(new THREE.BoxGeometry(th.half, 2.6, 0.5), std(0xd9a441, { metalness: 0.3 }), th.x + s * th.half / 2, 1.1, th.z));
         const lamps = [-1, 1].map(s => add(new THREE.SphereGeometry(0.35, 8, 6), new THREE.MeshBasicMaterial({ color: 0x3ddc84 }), th.x + s * (th.half + 0.8), 5.3, th.z));
@@ -79,8 +83,8 @@ export function buildThings(sim, boatView, fx, quality) {
       }
       case 'geyser': {
         const bank = th.x - th.dir * 3;
-        const pipe = add(new THREE.CylinderGeometry(0.8, 0.8, 3, 10), steel, bank, 0.9, th.z); pipe.rotation.z = Math.PI / 2;
-        const jet = new THREE.Mesh(new THREE.ConeGeometry(2.4, 11, 12, 1, true), glow(0xffffff, 0.55)); jet.position.set(bank + th.dir * 6.5, 0.9, th.z); jet.rotation.z = th.dir * Math.PI / 2; jet.renderOrder = 6; group.add(jet);
+        const pipe = add(new THREE.CylinderGeometry(0.8, 0.8, 3, 10), steel, bank, 0.9, th.z, stat); pipe.rotation.z = Math.PI / 2;
+        const jet = new THREE.Mesh(new THREE.ConeGeometry(2.4, 11, 12, 1, true), glow(0xffffff, 0.55)); jet.position.set(bank + th.dir * 6.5, 0.9, th.z); jet.rotation.z = th.dir * Math.PI / 2; jet.renderOrder = 6; cur.add(jet);
         const warn = flat(new THREE.RingGeometry(th.r - 0.4, th.r, 36), glow(0x8fd3ff, 0.5), th.x, 0.14, th.z);
         updaters.push(t => {
           jet.visible = th.active; if (th.active) { jet.scale.set(0.85 + Math.random() * 0.3, 1, 0.85 + Math.random() * 0.3); fx.splash(th.x + th.dir * (Math.random() * 6), th.z + (Math.random() - 0.5) * 3, 1, 3); }
@@ -90,13 +94,13 @@ export function buildThings(sim, boatView, fx, quality) {
       }
       case 'spark': {
         const side = Math.sign(th.x - track.cx(th.z)) || 1, px = track.cx(th.z) + side * (track.hw(th.z) + 1);
-        const pole = add(new THREE.CylinderGeometry(0.14, 0.18, 9, 6), wood, px, 4, th.z); pole.rotation.z = side * 0.35;
+        const pole = add(new THREE.CylinderGeometry(0.14, 0.18, 9, 6), wood, px, 4, th.z, stat); pole.rotation.z = side * 0.35;
         const pts = [new THREE.Vector3(px - side * 1.5, 8, th.z), new THREE.Vector3((px + th.x) / 2, 3.2, th.z), new THREE.Vector3(th.x, 0.2, th.z)];
-        group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(new THREE.QuadraticBezierCurve3(...pts).getPoints(12)), new THREE.LineBasicMaterial({ color: 0x111111 })));
+        cur.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(new THREE.QuadraticBezierCurve3(...pts).getPoints(12)), new THREE.LineBasicMaterial({ color: 0x111111 })));
         const ring = flat(new THREE.RingGeometry(th.r - 0.35, th.r, 36), glow(0xffe14d, 0.6), th.x, 0.14, th.z);
         const disc = flat(new THREE.CircleGeometry(th.r, 36), glow(0xfff6a0, 0.3), th.x, 0.135, th.z);
         const zap = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(16 * 6), 3)), new THREE.LineBasicMaterial({ color: 0xfff6a0 }));
-        zap.frustumCulled = false; group.add(zap);
+        zap.frustumCulled = false; cur.add(zap);
         updaters.push(t => {
           const soon = !th.active && (sim.time + th.phase) % (th.on + th.off) > th.on + th.off - 0.8;
           disc.visible = zap.visible = th.active; ring.material.opacity = th.active ? 0.95 : soon ? (Math.sin(t * 20) > 0 ? 0.8 : 0.2) : 0.3;
@@ -106,14 +110,14 @@ export function buildThings(sim, boatView, fx, quality) {
         break;
       }
       case 'car': {
-        const g = new THREE.Group(); group.add(g);
+        const g = new THREE.Group(); cur.add(g);
         const col = std([0xb23a48, 0x2f6690, 0xe0b040, 0x5b7a5a, 0xd9d9d9][th.color], { roughness: 0.5 });
         add(new THREE.BoxGeometry(1.7, 0.7, 3.6), col, 0, 0.1, 0, g); add(new THREE.BoxGeometry(1.5, 0.6, 1.9), std(0x22303a, { roughness: 0.2 }), 0, 0.7, 0.1, g);
         updaters.push(t => { g.position.set(th.c.x, Math.sin(t * 1.7 + th.phase) * 0.08, th.c.z); g.rotation.set(Math.sin(t * 1.1 + th.phase) * 0.08, th.yaw + t * 0.15, Math.sin(t * 0.9) * 0.1); g.visible = th.c.x < 1e5; });
         break;
       }
       case 'repair': case 'turbo': case 'dinghy': case 'dog': {
-        const g = new THREE.Group(); g.position.set(th.x, 0, th.z); group.add(g);
+        const g = new THREE.Group(); g.position.set(th.x, 0, th.z); cur.add(g);
         const beamCol = { repair: 0xff5a5a, turbo: 0xffb020, dinghy: 0x8fd3ff, dog: 0xffffff }[th.type];
         const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 14, 10, 1, true), glow(beamCol, 0.22)); beam.position.y = 7; beam.renderOrder = 6; g.add(beam);
         const body = new THREE.Group(); g.add(body);
@@ -138,7 +142,7 @@ export function buildThings(sim, boatView, fx, quality) {
       case 'gust': {
         const n = Math.round(14 + 20 * quality.veg), streaks = [];
         const mat = glow(0xffffff, 0.4);
-        for (let i = 0; i < n; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(3 + Math.random() * 4, 0.07), mat); m.userData = { z: th.z1 + Math.random() * (th.z0 - th.z1), y: 0.6 + Math.random() * 5, o: Math.random() * 60, v: 14 + Math.random() * 10 }; m.renderOrder = 6; group.add(m); streaks.push(m); }
+        for (let i = 0; i < n; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(3 + Math.random() * 4, 0.07), mat); m.userData = { z: th.z1 + Math.random() * (th.z0 - th.z1), y: 0.6 + Math.random() * 5, o: Math.random() * 60, v: 14 + Math.random() * 10 }; m.renderOrder = 6; cur.add(m); streaks.push(m); }
         updaters.push(t => { for (const m of streaks) { const u = m.userData, c = track.cx(u.z), span = 60; m.position.set(c + th.dir * (((t * u.v + u.o) % span) - span / 2), u.y, u.z); } });
         break;
       }
@@ -146,8 +150,8 @@ export function buildThings(sim, boatView, fx, quality) {
         const ring = flat(new THREE.RingGeometry(th.r - 0.4, th.r, 36), glow(0xff3b30, 0.8), th.x, 0.14, th.z);
         const fill = flat(new THREE.CircleGeometry(th.r, 36), glow(0xff3b30, 0.35), th.x, 0.135, th.z);
         const bolt = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(10 * 3), 3)), new THREE.LineBasicMaterial({ color: 0xffffff }));
-        bolt.frustumCulled = false; bolt.visible = false; group.add(bolt);
-        const light = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.2, 60, 6), glow(0xeaf4ff, 0.7)); light.position.set(th.x, 30, th.z); light.visible = false; light.renderOrder = 7; group.add(light);
+        bolt.frustumCulled = false; bolt.visible = false; cur.add(bolt);
+        const light = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.2, 60, 6), glow(0xeaf4ff, 0.7)); light.position.set(th.x, 30, th.z); light.visible = false; light.renderOrder = 7; cur.add(light);
         updaters.push(() => {
           ring.visible = fill.visible = th.warn > 0; fill.scale.setScalar(Math.max(0.01, th.warn));
           const on = th.flash > 0;
@@ -159,15 +163,15 @@ export function buildThings(sim, boatView, fx, quality) {
       case 'ramp': {
         const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(5.5, 0); sh.lineTo(5.5, 1.7); sh.closePath();
         const geo = new THREE.ExtrudeGeometry(sh, { depth: 4.4, bevelEnabled: false }); geo.translate(-2.75, -0.15, -2.2); geo.rotateY(Math.PI / 2);   // la pente monte vers -z
-        const m = add(geo, wood, th.x, 0, th.z); m.rotation.y = th.h;
+        const m = add(geo, wood, th.x, 0, th.z, stat); m.rotation.y = th.h;
         const arrow = flat(new THREE.PlaneGeometry(3, 3), new THREE.MeshBasicMaterial({ map: chevrons(), transparent: true, depthWrite: false }), th.x + Math.sin(th.h) * 6, 0.15, th.z + Math.cos(th.h) * 6); arrow.rotation.z = th.h;
         const coral = [std(0x8a4b5a), std(0x6b5a72), std(0xa85d4a)];
-        th.reef.forEach((o, i) => { const rk = add(new THREE.DodecahedronGeometry(1.25, 0), coral[i % 3], o.x, 0.05, o.z); rk.scale.y = 0.55; rk.rotation.y = i; });
+        th.reef.forEach((o, i) => { const rk = add(new THREE.DodecahedronGeometry(1.25, 0), coral[i % 3], o.x, 0.05, o.z, stat); rk.scale.y = 0.55; rk.rotation.y = i; });
         updaters.push(t => { arrow.material.opacity = 0.6 + Math.sin(t * 6) * 0.3; });
         break;
       }
       case 'shark': {
-        const g = new THREE.Group(); group.add(g);
+        const g = new THREE.Group(); cur.add(g);
         const fin = add(new THREE.ConeGeometry(0.5, 1.5, 3), std(0x3c4852), 0, 0.55, 0, g); fin.scale.z = 0.25;
         const body = new THREE.Mesh(new THREE.CircleGeometry(1, 16), glow(0x0b1a22, 0.55)); body.rotation.x = -Math.PI / 2; body.position.y = 0.13; body.scale.set(0.8, 2.6, 1); body.renderOrder = 2; g.add(body);
         updaters.push(t => { g.position.set(th.c.x, Math.sin(t * 3) * 0.08, th.c.z); g.rotation.y = th.vx > 0 ? Math.PI / 2 : -Math.PI / 2; });
@@ -175,6 +179,7 @@ export function buildThings(sim, boatView, fx, quality) {
       }
     }
   }
+  cur = group; mergeStatic(stat);
   // Radeaux des naufragés à la dérive
   for (const s of sim.survivors) if (s.drift) {
     const raft = add(new THREE.BoxGeometry(1.9, 0.22, 1.9), wood, 0, 0.1, 0);
@@ -200,8 +205,9 @@ export function buildThings(sim, boatView, fx, quality) {
 
   return {
     group,
-    update(t, dt, camera) {
+    update(t, dt, camera, bz = 0, cull = 1e9) {
       for (const u of updaters) u(t, dt);
+      for (const g of tgs) { const d = g.userData; g.visible = Math.abs((d.th.c ? d.th.c.z : d.z) - bz) < cull + d.span; }
       for (const d of onBoat) d.userData.tail.rotation.z = Math.sin(t * 16) * 0.7;
       waveMeshes.forEach((g, i) => {
         const w = sim.waves[i]; g.visible = !!w; if (!w) return;

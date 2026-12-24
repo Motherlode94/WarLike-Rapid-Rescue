@@ -178,8 +178,9 @@ async def main():
         await page.click('#resume'); await page.wait_for_timeout(500); assert await page.evaluate("__rr.state") == 'play'
         # manette (API simulée : ce n'est pas un essai avec une vraie manette)
         await page.evaluate("navigator.getGamepads = () => [{ connected: true, axes: [0.8, 0], buttons: Array.from({ length: 12 }, (_, i) => ({ pressed: i === 7, value: i === 7 ? 1 : 0 })) }]")
-        v0 = await page.evaluate("__rr.sim.boat.vf"); await page.wait_for_timeout(1500); pad = await page.evaluate("({ vf: __rr.sim.boat.vf, st: __rr.sim.boat.st })"); print('manette simulée :', pad)
-        assert pad['vf'] > 3 and pad['st'] < -0.4, 'manette simulée sans effet'
+        v0 = await page.evaluate("__rr.sim.stats.hits + __rr.sim.stats.bumps"); await page.wait_for_timeout(1500); pad = await page.evaluate("({ vf: __rr.sim.boat.vf, st: __rr.sim.boat.st, touch: __rr.sim.stats.hits + __rr.sim.stats.bumps })"); print('manette simulée :', pad)
+        # le braquage maintenu peut envoyer le bateau contre la rive : un rebond est alors normal
+        assert (pad['vf'] > 3 or pad['touch'] > v0) and pad['st'] < -0.4, 'manette simulée sans effet'
         await page.evaluate("navigator.getGamepads = () => []; __rr.quit()")
         # codes de parcours : création, refus d'un code faux, import d'un code valide, partie personnalisée
         await page.click('#openCourse'); await page.click('#ccLevel button:nth-child(3)'); await page.click('#ccDiff button:nth-child(3)'); await page.click('#ccMods button:nth-child(1)'); await page.click('#ccBoat button:nth-child(4)')
@@ -188,11 +189,11 @@ async def main():
         await page.click('#ccLevel button:nth-child(1)'); await page.fill('#ccImport', code.lower()); await page.click('#ccLoad'); assert 'valide' in await page.text_content('#ccMsg') and await page.input_value('#ccCode') == code, 'import de code inopérant'
         await page.screenshot(path=f'{OUT}/parcours-code.jpg', type='jpeg', quality=85); await page.click('#ccPlay'); await page.wait_for_timeout(800)
         cc = await page.evaluate("({ c: __rr.course, boat: __rr.sim.spec.id, rules: __rr.sim.rules, state: __rr.state })"); print('parcours personnalisé :', cc)
-        assert cc['c']['mode'] == 'custom' and cc['c']['level'] == 'storm' and cc['c']['seed'] == 4242 and cc['boat'] == 'rapide' and cc['rules'] == {'d': 2, 'm': 1}, 'parcours personnalisé incorrect'
+        assert cc['c']['mode'] == 'custom' and cc['c']['level'] == 'storm' and cc['c']['seed'] == 4242 and cc['boat'] == 'rapide' and cc['rules'] == {'d': 2, 'm': 1, 'mode': 'arcade'}, 'parcours personnalisé incorrect'
         await page.screenshot(path=f'{OUT}/parcours-personnalise.jpg', type='jpeg', quality=85); await page.evaluate("__rr.quit()")
         # recharge : la progression doit survivre à un rechargement de la page
         await page.reload(); await page.wait_for_function('window.__rr && window.__rr.sim')
-        assert await page.evaluate("__rr.save.profile.boat === 'hover' && __rr.save.profile.boats.hover.hull === 1 && __rr.save.version === 6"), 'progression perdue au rechargement'
+        assert await page.evaluate("__rr.save.profile.boat === 'hover' && __rr.save.profile.boats.hover.hull === 1 && __rr.save.version === 7"), 'progression perdue au rechargement'
         # instrumentation ?fps : panneau, banc de simulation, banc de rendu, export
         await page.goto(url + '?fps'); await page.wait_for_function('window.__rr && window.__rr.sim'); await page.evaluate("__rr.stage.dynRes = false"); await page.click('.lvl[data-level=city]')
         await page.keyboard.down('ArrowUp'); await page.wait_for_timeout(3500); await page.keyboard.up('ArrowUp')

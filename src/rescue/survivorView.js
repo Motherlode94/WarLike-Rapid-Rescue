@@ -4,6 +4,7 @@
 import * as THREE from '../three.js';
 import { dockSlot } from '../world/worldgen.js';
 import { waveHeight } from '../water/water.js';
+import { mergeStatic } from '../rendering/merge.js';
 
 const SKIN = [0xf6d3b3, 0xe8b88a, 0xc98f5e, 0x9a6540, 0x6b4428];
 const SHIRT = [0xe63946, 0x2a9d8f, 0xf4a261, 0x457b9d, 0xffffff, 0x8e5bd6, 0xffd166, 0x3a86ff];
@@ -16,24 +17,26 @@ const GEO = {
   hair: new THREE.SphereGeometry(0.215, 10, 6, 0, 6.283, 0, 1.5), hat: new THREE.CylinderGeometry(0.3, 0.3, 0.04, 10),
   hatTop: new THREE.CylinderGeometry(0.17, 0.19, 0.14, 10), arm: new THREE.BoxGeometry(0.13, 0.52, 0.13),
   leg: new THREE.BoxGeometry(0.17, 0.6, 0.17), ring: new THREE.TorusGeometry(0.62, 0.2, 8, 16),
-  mark: new THREE.ConeGeometry(0.42, 0.85, 4), pulse: new THREE.RingGeometry(0.85, 1.0, 24),
+  mark: new THREE.ConeGeometry(0.42, 0.85, 4), pulse: new THREE.RingGeometry(0.85, 1.0, 24), hand: new THREE.SphereGeometry(0.08, 6, 5),
 };
+for (const k in GEO) GEO[k].userData.shared = true;      // géométries partagées : jamais libérées par une fusion
 const markMat = new THREE.MeshBasicMaterial({ color: 0xffe14d, fog: false });
 const sosMat = new THREE.MeshBasicMaterial({ color: 0xff3b30, fog: false });
 const ease = t => t * t * (3 - 2 * t);
 
 function buildHuman(look) {
   const g = new THREE.Group();          // origine au bassin
-  const part = (geo, m, x, y, z, parent = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
+  const part = (geo, m, x, y, z, parent) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
   const skin = mat(SKIN[look.skin]), shirt = mat(SHIRT[look.shirt]), pants = mat(PANTS[look.pants]);
-  part(GEO.torso, shirt, 0, 0.3, 0);
-  part(GEO.head, skin, 0, 0.8, 0);
-  if (look.hat) { part(GEO.hat, mat(0xe9d8a6), 0, 0.93, 0); part(GEO.hatTop, mat(0xe9d8a6), 0, 1.0, 0); }
-  else part(GEO.hair, mat(HAIR[look.hair]), 0, 0.82, -0.01);
+  // Corps (torse, tête, cheveux ou chapeau) fusionné en un seul maillage ; chaque bras (manche et main) aussi.
+  const body = new THREE.Group(); g.add(body);
+  part(GEO.torso, shirt, 0, 0.3, 0, body); part(GEO.head, skin, 0, 0.8, 0, body);
+  if (look.hat) { part(GEO.hat, mat(0xe9d8a6), 0, 0.93, 0, body); part(GEO.hatTop, mat(0xe9d8a6), 0, 1.0, 0, body); }
+  else part(GEO.hair, mat(HAIR[look.hair]), 0, 0.82, -0.01, body);
+  mergeStatic(body);
   const arms = [], legs = [];
   for (const s of [-1, 1]) {
-    const a = new THREE.Group(); a.position.set(s * 0.3, 0.55, 0); part(GEO.arm, s < 0 ? shirt : shirt, 0, -0.24, 0, a);
-    part(new THREE.SphereGeometry(0.08, 6, 5), skin, 0, -0.52, 0, a); g.add(a); arms.push(a);
+    const a = new THREE.Group(); a.position.set(s * 0.3, 0.55, 0); part(GEO.arm, shirt, 0, -0.24, 0, a); part(GEO.hand, skin, 0, -0.52, 0, a); mergeStatic(a); g.add(a); arms.push(a);
     const l = new THREE.Group(); l.position.set(s * 0.12, 0, 0); part(GEO.leg, pants, 0, -0.3, 0, l); g.add(l); legs.push(l);
   }
   g.scale.setScalar(look.scale);
@@ -54,12 +57,15 @@ export function createSurvivorViews(scene, sim) {
 
   return {
     root,
-    update(boat, boatView, t, dt) {
+    update(boat, boatView, t, dt, cull = 1e9) {
       for (let i = 0; i < views.length; i++) {
         const s = sim.survivors[i], v = views[i], g = v.g, w = Math.sin(t * 7 + s.phase), k = ease(s.anim);
         const [aL, aR] = v.arms, [lL, lR] = v.legs;
         const inWater = s.state === 'water';
-        g.visible = s.state !== 'gone';
+        // Masquage par la distance : au-delà du brouillard, un naufragé ne coûte plus aucun appel de dessin.
+        const far = Math.abs(s.z - boat.z) > cull && s.state !== 'aboard';
+        g.visible = s.state !== 'gone' && !far;
+        if (far) { v.mark.visible = v.pulse.visible = v.ring.visible = false; continue; }
         v.mark.visible = inWater; v.pulse.visible = inWater && !s.hold; v.ring.visible = s.state === 'towed';
         if (!g.visible) continue;
         aL.rotation.set(0, 0, 0); aR.rotation.set(0, 0, 0); lL.rotation.set(0, 0, 0); lR.rotation.set(0, 0, 0);
@@ -101,6 +107,6 @@ export function createSurvivorViews(scene, sim) {
         }
       }
     },
-    dispose() { for (const v of views) v.pulse.material.dispose(); scene.remove(root); },
+    dispose() { for (const v of views) v.pulse.material.dispose(); root.traverse(o => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); }); scene.remove(root); },
   };
 }

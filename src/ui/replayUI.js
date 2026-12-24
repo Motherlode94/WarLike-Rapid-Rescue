@@ -5,6 +5,8 @@ import { BOATS, BOAT_ORDER } from '../boat/boats.js';
 import { SIM_DT } from '../core/clock.js';
 import { courseKey } from '../replay/record.js';
 import { encodeCourse, decodeCourse, DIFFICULTIES, MODIFIERS } from '../replay/code.js';
+import { MODES, MODE_ORDER } from '../missions/modes.js';
+const SHORT = { zodiac: 'Pneumatique', vedette: 'Vedette', rapide: 'Rapide', patrol: 'Patrouilleur', lourd: 'Lourd', hover: 'Aéroglisseur' };
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -17,9 +19,9 @@ export function downloadText(name, text) {
 }
 export function courseLabel(c) {
   const mods = MODIFIERS.filter(([bit]) => c.rules.m & bit).map(([, n]) => n.toLowerCase());
-  return `${LEVELS[c.level].name} n° ${c.seed}` + (c.rules.d !== 1 ? `, ${DIFFICULTIES[c.rules.d].toLowerCase()}` : '') + (mods.length ? `, ${mods.join(', ')}` : '') + (c.boat ? `, ${BOATS[c.boat].name} imposé` : '');
+  return (c.rules.mode && c.rules.mode !== 'arcade' ? MODES[c.rules.mode].name + ' — ' : '') + `${LEVELS[c.level].name} n° ${c.seed}` + (c.rules.d !== 1 ? `, ${DIFFICULTIES[c.rules.d].toLowerCase()}` : '') + (mods.length ? `, ${mods.join(', ')}` : '') + (c.boat ? `, ${BOATS[c.boat].name} imposé` : '');
 }
-const replayLine = r => `${r.result.sunk ? 'coulé' : r.result.saved + ' sauvés, ' + r.result.score + ' pts'} · ${mmss(r.result.time)} · ${BOATS[r.boat].name} · ${r.date.slice(8, 10)}/${r.date.slice(5, 7)}`;
+const replayLine = r => `${r.result.failed ? 'échec, ' + r.result.saved + ' sauvés' : r.result.sunk ? 'coulé' : r.result.saved + ' sauvés, ' + r.result.score + ' pts'} · ${mmss(r.result.time)} · ${BOATS[r.boat].name} · ${r.date.slice(8, 10)}/${r.date.slice(5, 7)}`;
 
 // Onglet « Replays » de l'écran Missions.
 export function renderReplays(body, api) {
@@ -83,17 +85,28 @@ export function createReplayViewer(h) {
   };
 }
 
-// Panneau « Parcours personnalisé » : réglages, code à copier, import d'un code.
+// Écran « Modes de jeu » : mode, niveau, bateau, difficulté, modificateurs, objectifs,
+// records, récompenses, et code de parcours (création, copie, import).
 export function createCourseUI(h) {
-  const c = { mode: 'custom', level: 'canyon', seed: 94, rules: { d: 1, m: 0 }, boat: null };
+  const c = { mode: 'custom', level: 'canyon', seed: LEVELS.canyon.seed, rules: { d: 1, m: 0, mode: 'arcade' }, boat: null };
   const seg = (id, items, get, set) => { const box = $(id); box.textContent = ''; items.forEach(([v, label]) => { const b = el('button', get(v) ? 'on' : '', label); b.onclick = () => { set(v); render(); }; box.appendChild(b); }); };
+  // Un parcours standard (Arcade, règles normales, graine du niveau, bateau libre) compte pour les records et médailles du niveau.
+  const course = () => { const std = c.rules.mode === 'arcade' && c.rules.d === 1 && c.rules.m === 0 && c.seed === LEVELS[c.level].seed && !c.boat; return { ...c, mode: std ? c.level : 'custom', rules: { ...c.rules } }; };
   function render() {
-    seg('ccLevel', LEVEL_ORDER.map(id => [id, LEVELS[id].name]), v => c.level === v, v => { c.level = v; });
+    const save = h.save(), M = MODES[c.rules.mode], st = save.challenges.modeStats[c.rules.mode], owned = BOAT_ORDER.filter(id => save.profile.boats[id]);
+    seg('ccMode', MODE_ORDER.map(id => [id, MODES[id].name]), v => c.rules.mode === v, v => { c.rules.mode = v; });
+    seg('ccLevel', LEVEL_ORDER.map(id => [id, LEVELS[id].name]), v => c.level === v, v => { if (c.seed === LEVELS[c.level].seed) c.seed = LEVELS[v].seed; c.level = v; });
     seg('ccDiff', DIFFICULTIES.map((n, i) => [i, n]), v => c.rules.d === v, v => { c.rules.d = v; });
     seg('ccMods', MODIFIERS, v => !!(c.rules.m & v), v => { c.rules.m ^= v; });
-    seg('ccBoat', [[null, 'Libre'], ...BOAT_ORDER.map(id => [id, ({ zodiac: 'Pneumatique', vedette: 'Vedette', rapide: 'Rapide', patrol: 'Patrouilleur', lourd: 'Lourd', hover: 'Aéroglisseur' })[id]])], v => c.boat === v, v => { c.boat = v; });
-    $('ccSeed').value = c.seed; $('ccCode').value = encodeCourse(c);
-    $('ccNote').textContent = c.boat ? `Bateau imposé : ${BOATS[c.boat].name}, sans améliorations, même si vous ne le possédez pas.` : 'Bateau libre : celui du garage, avec ses améliorations.';
+    seg('ccMine', owned.map(id => [id, SHORT[id]]), v => !c.boat && save.profile.boat === v, v => { c.boat = null; h.selectBoat(v); });
+    seg('ccBoat', [[null, 'Libre'], ...BOAT_ORDER.map(id => [id, SHORT[id]])], v => c.boat === v, v => { c.boat = v; });
+    $('ccSeed').value = c.seed; $('ccCode').value = encodeCourse(course());
+    $('ccNote').textContent = c.boat ? `Bateau imposé par le code : ${BOATS[c.boat].name}, sans améliorations, même si vous ne le possédez pas.` : `Vous jouerez avec : ${BOATS[save.profile.boat].name} (changez-le ci-dessus ou au garage).`;
+    const info = $('ccInfo'); info.textContent = '';
+    const line = (k, v) => { const p = el('p'); p.append(el('b', null, k + ' : '), document.createTextNode(v)); info.appendChild(p); };
+    line('Objectif', M.goal); line('Victoire', M.win); line('Échec', M.lose); line('Récompenses', M.reward);
+    const best = c.rules.mode === 'arcade' ? save.best[c.level] : st && st.best[c.level];
+    line('Record personnel', best ? `${best} points sur ${LEVELS[c.level].name}` + (st ? ` — ${st.wins} réussite${st.wins > 1 ? 's' : ''} sur ${st.runs} partie${st.runs > 1 ? 's' : ''}` + (st.sector ? `, secteur ${st.sector + 1} atteint` : '') : '') : 'aucune partie dans ce mode sur ce niveau');
   }
   $('ccSeed').addEventListener('change', () => { c.seed = Math.max(0, Math.min(99999, Math.floor(+$('ccSeed').value || 0))); render(); });
   $('ccRandom').onclick = () => { c.seed = Math.floor(Math.random() * 100000); render(); };
@@ -102,6 +115,6 @@ export function createCourseUI(h) {
     const res = decodeCourse($('ccImport').value); $('ccMsg').textContent = res.ok ? `Code valide : ${courseLabel(res.course)}.` : res.reason; $('ccMsg').className = res.ok ? 'ok' : 'warn';
     if (res.ok) { Object.assign(c, res.course, { rules: { ...res.course.rules } }); render(); }
   };
-  $('ccPlay').onclick = () => h.play({ ...c, rules: { ...c.rules } });
-  return { open() { $('ccMsg').textContent = ''; render(); }, get course() { return c; }, key: () => courseKey(c) };
+  $('ccPlay').onclick = () => h.play(course());
+  return { open() { $('ccMsg').textContent = ''; render(); }, get course() { return course(); }, key: () => courseKey(c), render };
 }

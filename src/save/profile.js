@@ -5,7 +5,7 @@ import { COSMETICS, DEFAULT_COSMETICS } from '../boat/cosmetics.js';
 import { gradeFor } from '../progress/economy.js';
 import { defaultChallenges } from '../missions/challenges.js';
 
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 export function defaultSave() {
   return {
@@ -52,6 +52,8 @@ export function migrate(raw) {
     if (Array.isArray(ch.history)) c.history = ch.history.slice(0, 30);
     if (ch.records && typeof ch.records === 'object') c.records = ch.records;
     if (Array.isArray(ch.seen)) c.seen = ch.seen.filter(k => typeof k === 'string');
+    for (const k in ch.modeMedals || {}) if (Array.isArray(ch.modeMedals[k])) c.modeMedals[k] = [...new Set(ch.modeMedals[k].filter(m => typeof m === 'string'))];     // v0.7
+    for (const k in ch.modeStats || {}) { const m = ch.modeStats[k]; if (m && typeof m === 'object') c.modeStats[k] = { runs: m.runs | 0, wins: m.wins | 0, saved: m.saved | 0, best: { ...(m.best || {}) }, ...(m.sector ? { sector: m.sector | 0 } : {}), ...(m.timeLeft ? { timeLeft: +m.timeLeft || 0 } : {}) }; }
   }
   return s;
 }

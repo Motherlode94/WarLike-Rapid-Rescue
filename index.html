@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>WarLike — Rapid Rescue</title>
-<meta name="claude:search" content="WarLike Rapid Rescue, version 0.6 d'un jeu de sauvetage nautique en 3D. Le joueur pilote un bateau de secours dans un canyon, récupère des naufragés à bord ou sur des bouées remorquées, évite rochers, troncs et îlots, et les débarque dans les zones sûres. Jeu d'arcade casual en vue à la troisième personne, jouable au clavier, au tactile ou à la manette. Trois niveaux, six bateaux à débloquer et améliorer dans un garage, pièces et grades, médailles, parcours du jour, missions, replays, fantômes et codes de parcours à partager.">
+<meta name="claude:search" content="WarLike Rapid Rescue, version 0.7 d'un jeu de sauvetage nautique en 3D. Le joueur pilote un bateau de secours dans un canyon, récupère des naufragés à bord ou sur des bouées remorquées, évite rochers, troncs et îlots, et les débarque dans les zones sûres. Jeu d'arcade casual en vue à la troisième personne, jouable au clavier, au tactile ou à la manette. Trois niveaux, six bateaux à débloquer et améliorer dans un garage, pièces et grades, médailles, parcours du jour, missions, sept modes de jeu, replays, fantômes et codes de parcours à partager.">
 <meta name="theme-color" content="#0d1b24">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -76,6 +76,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #hullfill{height:100%;width:100%;background:var(--safe);transition:width .2s,background .2s}
 #time{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
 #hr .spd{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}#hr .spd b{color:var(--text);font-size:17px}
+#modeInfo{font-size:12px;font-weight:700;color:var(--text);white-space:nowrap}#modeInfo.alert{color:var(--danger)}
 #ghostDelta{font-size:12px;color:var(--accent);font-variant-numeric:tabular-nums;white-space:nowrap}#ghostDelta.ahead{color:var(--safe)}
 #pauseBtn{position:absolute;right:10px;top:max(10px,env(safe-area-inset-top));pointer-events:auto;width:42px;height:42px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-size:15px}
 #toast{position:absolute;left:50%;top:24%;transform:translateX(-50%);background:var(--panel);padding:8px 16px;border-radius:999px;font-weight:600;opacity:0;transition:opacity .3s;text-align:center;max-width:92vw}
@@ -95,6 +96,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div id="time">0:00</div>
     <div class="spd"><b id="speed">0</b> km/h</div>
     <div id="ghostDelta" hidden></div>
+    <div id="modeInfo" hidden></div>
   </div>
   <button id="pauseBtn" aria-label="Pause">❚❚</button>
   <div id="toast"></div>
@@ -124,6 +126,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .rewards div{display:flex;justify-content:space-between;gap:10px;padding:1px 0;color:var(--muted)}.rewards b{color:var(--text);font-variant-numeric:tabular-nums}
 .rewards .tot{border-top:1px solid var(--line);margin-top:4px;padding-top:5px;color:var(--text);font-weight:700}.rewards .tot b{color:#f5b301}.rewards .xp{color:var(--safe);font-weight:600}
 .seg.small button{font-size:12px;padding:8px 2px}
+.seg.wrap{flex-wrap:wrap}.seg.wrap button{flex:1 1 24%}
+.infoBox{background:rgba(255,255,255,.05);border-radius:10px;padding:8px 12px;margin-top:8px;font-size:13px}.infoBox p{margin:3px 0;color:var(--muted)}.infoBox b{color:var(--text)}
 #resumeRun{width:100%;margin-top:10px;border-color:var(--safe);color:var(--safe)}
 .codeRow{display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;color:var(--muted);margin:6px 0}.codeRow b{color:var(--text);font-family:ui-monospace,Consolas,monospace;letter-spacing:.04em;user-select:all;-webkit-user-select:all}
 .buy.alt{background:transparent;color:var(--text);border:1px solid var(--line)}
@@ -171,7 +175,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   <div class="card">
     <div class="brand">WarLike Gaming</div>
     <h1>Rapid Rescue</h1>
-    <div class="ver">Version 0.6 — choisissez un niveau</div>
+    <div class="ver">Version 0.7 — choisissez un niveau</div>
     <div class="walletBar"><span class="coin"></span><b id="mCoins">0</b><span class="sep"></span><b id="mGrade">Mousse</b><div class="xpbar"><div id="mXp"></div></div></div>
     <p>Récupérez les naufragés, déposez-les au poste de secours ou à l'arrivée. Trois places à bord, les suivants sont remorqués sur des bouées.</p>
     <button class="go alt" id="resumeRun" hidden></button>
@@ -182,7 +186,7 @@ button{font:inherit;color:inherit;cursor:pointer}
       <button class="lvl rnd" data-level="random"><span class="lvlNum">?</span><b>Parcours aléatoire</b><small>Un canyon différent à chaque partie</small><span class="lvlBest"></span></button>
       <button class="lvl wide" data-level="daily"><span class="lvlNum">J</span><b>Parcours du jour</b><small></small><span class="lvlBest"></span></button>
     </div>
-    <div class="btns row2"><button class="go" id="openGarage">Garage</button><button class="go alt" id="openJournal">Missions</button><button class="go alt" id="openCourse">Parcours</button><button class="go alt" id="openSettings">Paramètres</button></div>
+    <div class="btns row2"><button class="go" id="openGarage">Garage</button><button class="go alt" id="openJournal">Missions</button><button class="go alt" id="openCourse">Modes de jeu</button><button class="go alt" id="openSettings">Paramètres</button></div>
 
     <div class="keys">
       <b>Z Q S D / flèches</b><span>gaz, frein, direction</span>
@@ -199,6 +203,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div id="pauseSide" class="set"></div>
     <div class="btns">
       <button class="go" id="resume">Reprendre</button>
+      <button class="go alt" id="endFree" hidden>Terminer l'exploration</button>
       <button class="go alt" id="restart">Recommencer</button>
       <button class="go alt" id="pauseSettings">Paramètres</button>
       <button class="go alt" id="quit">Menu principal</button>
@@ -238,22 +243,25 @@ button{font:inherit;color:inherit;cursor:pointer}
 <div class="ov" id="custom" hidden>
   <div class="card wideCard">
     <div class="brand">Rapid Rescue</div>
-    <h2>Parcours personnalisé</h2>
+    <h2>Modes de jeu</h2>
     <div class="set">
+      <div class="lbl">Mode</div><div class="seg small wrap" id="ccMode"></div>
+      <div id="ccInfo" class="infoBox"></div>
       <div class="lbl">Niveau</div><div class="seg" id="ccLevel"></div>
+      <div class="lbl">Votre bateau</div><div class="seg small wrap" id="ccMine"></div>
       <div class="lbl">Graine du parcours (0 à 99999)</div>
       <div class="fieldRow"><input class="field" id="ccSeed" type="number" min="0" max="99999" inputmode="numeric"><button class="buy alt" id="ccRandom">Au hasard</button></div>
       <div class="lbl">Difficulté</div><div class="seg" id="ccDiff"></div>
       <div class="lbl">Modificateurs</div><div class="seg" id="ccMods"></div>
-      <div class="lbl">Bateau</div><div class="seg small" id="ccBoat"></div>
+      <div class="lbl">Bateau imposé par le code</div><div class="seg small wrap" id="ccBoat"></div>
       <p class="tabNote" id="ccNote"></p>
       <div class="lbl">Code à partager</div>
       <div class="fieldRow"><input class="field" id="ccCode" readonly><button class="buy" id="ccCopy">Copier</button></div>
       <div class="lbl">Importer un code</div>
-      <div class="fieldRow"><input class="field" id="ccImport" placeholder="RR-XXXXXXX-XX" autocomplete="off" autocapitalize="characters"><button class="buy alt" id="ccLoad">Charger</button></div>
+      <div class="fieldRow"><input class="field" id="ccImport" placeholder="RR-XXXXXXX-XX ou R2-XXXXXXXX-XX" autocomplete="off" autocapitalize="characters"><button class="buy alt" id="ccLoad">Charger</button></div>
       <p id="ccMsg"></p>
     </div>
-    <div class="btns row2"><button class="go" id="ccPlay">Jouer ce parcours</button><button class="go alt" id="closeCourse">Fermer</button></div>
+    <div class="btns row2"><button class="go" id="ccPlay">Jouer</button><button class="go alt" id="closeCourse">Fermer</button></div>
   </div>
 </div>
 <div class="ov" id="end" hidden>

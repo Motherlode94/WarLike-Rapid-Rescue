@@ -3,9 +3,9 @@
 export const REFERENCE = {
  "canyon": {
   "format": "wrr-replay",
-  "v": 1,
+  "v": 2,
   "sim": 1,
-  "game": "0.6.0",
+  "game": "0.7.0",
   "date": "2026-12-24T12:00",
   "course": {
    "mode": "canyon",
@@ -13,7 +13,8 @@ export const REFERENCE = {
    "seed": 94,
    "rules": {
     "d": 1,
-    "m": 0
+    "m": 0,
+    "mode": "arcade"
    },
    "boat": null
   },
@@ -33,15 +34,17 @@ export const REFERENCE = {
    "stars": 1,
    "time": 109.3,
    "hull": 100,
-   "sunk": false
+   "sunk": false,
+   "failed": false,
+   "sector": 0
   },
   "hash": "aab3df09"
  },
  "city": {
   "format": "wrr-replay",
-  "v": 1,
+  "v": 2,
   "sim": 1,
-  "game": "0.6.0",
+  "game": "0.7.0",
   "date": "2026-12-24T12:00",
   "course": {
    "mode": "city",
@@ -49,7 +52,8 @@ export const REFERENCE = {
    "seed": 2101,
    "rules": {
     "d": 1,
-    "m": 0
+    "m": 0,
+    "mode": "arcade"
    },
    "boat": null
   },
@@ -69,15 +73,17 @@ export const REFERENCE = {
    "stars": 2,
    "time": 121.9,
    "hull": 90,
-   "sunk": false
+   "sunk": false,
+   "failed": false,
+   "sector": 0
   },
   "hash": "2981c14c"
  },
  "storm": {
   "format": "wrr-replay",
-  "v": 1,
+  "v": 2,
   "sim": 1,
-  "game": "0.6.0",
+  "game": "0.7.0",
   "date": "2026-12-24T12:00",
   "course": {
    "mode": "storm",
@@ -85,7 +91,8 @@ export const REFERENCE = {
    "seed": 3207,
    "rules": {
     "d": 1,
-    "m": 0
+    "m": 0,
+    "mode": "arcade"
    },
    "boat": null
   },
@@ -105,7 +112,9 @@ export const REFERENCE = {
    "stars": 2,
    "time": 98.3,
    "hull": 97,
-   "sunk": false
+   "sunk": false,
+   "failed": false,
+   "sector": 0
   },
   "hash": "fb95be1e"
  }

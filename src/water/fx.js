@@ -1,6 +1,7 @@
 // Effets d'eau : sillage dynamique, éclaboussures, écume autour des obstacles,
 // ombre portée simplifiée du bateau.
 import * as THREE from '../three.js';
+import { mergeSameMaterial } from '../rendering/merge.js';
 
 function blobTexture(noisy) {
   const cv = document.createElement('canvas'); cv.width = cv.height = 64;
@@ -51,11 +52,13 @@ export function createFx(scene) {
     },
     setObstacles(obstacles) {
       while (foamGroup.children.length) { const c = foamGroup.children.pop(); c.geometry.dispose(); }
+      const rings = [];
       for (const o of obstacles) {
         if (o.kind === 'log') continue;
-        const m = new THREE.Mesh(new THREE.RingGeometry(o.r * 0.85, o.r + 1.1, 22), foamMat);
-        m.rotation.x = -Math.PI / 2; m.position.set(o.x, 0.14, o.z); m.renderOrder = 2; foamGroup.add(m);
+        const m = new THREE.Mesh(new THREE.RingGeometry(o.r * 0.85, o.r + 1.1, 18), foamMat);
+        m.rotation.x = -Math.PI / 2; m.rotation.z = o.x; m.position.set(o.x, 0.14, o.z); foamGroup.add(m); rings.push(m);
       }
+      const merged = mergeSameMaterial(foamGroup, rings, foamMat); if (merged) merged.renderOrder = 2;      // toute l'écume en un appel de dessin
     },
     splash(x, z, n, power) {
       if (!points) return;
@@ -75,7 +78,7 @@ export function createFx(scene) {
       puffT -= dt;
       if (active && sp > 2.5 && puffT <= 0 && puffs.length) {
         puffT = 0.05;
-        for (const side of [-1, 1]) {
+        for (let side = -1; side <= 1; side += 2) {
           const p = puffs[puffI++ % puffs.length];
           p.life = p.max = 0.9 + sp * 0.03; p.m.visible = true;
           const st = boat.spec ? boat.spec.stern : 3;
@@ -106,8 +109,6 @@ export function createFx(scene) {
       }
       if (foamOn) {
         foamMat.opacity = 0.55 + Math.sin(t * 2.2) * 0.15;
-        const rot = t * 0.25;
-        for (let i = 0; i < foamGroup.children.length; i++) foamGroup.children[i].rotation.z = rot + i;
       }
     },
     reset() { for (const p of puffs) { p.life = 0; p.m.visible = false; } if (life) { life.fill(0); pos.fill(-999); } },

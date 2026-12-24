@@ -13,13 +13,14 @@ function hit(b, impact, events, scale) {
 }
 
 export function collideBoat(b, track, circles, events) {
+  b.pen = 0;                                             // diagnostic : plus forte pénétration corrigée pendant ce pas
   if (b.z > track.zMax) { b.z = track.zMax; if (b.vz > 0) b.vz *= -0.2; }
   if (b.z < track.zMin) { b.z = track.zMin; if (b.vz < 0) b.vz *= -0.2; }
 
   const c = track.cx(b.z), w = Math.max(1, track.hw(b.z) - 1.6), off = b.x - c;
   if (Math.abs(off) > w) {
-    const sgn = Math.sign(off), lat = b.vx * sgn;
-    b.x = c + sgn * w;
+    const sgn = Math.sign(off), lat = b.vx * sgn, depth = Math.abs(off) - w;
+    b.x = c + sgn * w; b.fixN = (b.fixN || 0) + 1; b.fixSum = (b.fixSum || 0) + depth; if (depth > b.pen) b.pen = depth;
     if (lat > 0) {
       hit(b, lat, events, 1.0);
       b.vx = -lat * 0.25 * sgn;
@@ -33,7 +34,7 @@ export function collideBoat(b, track, circles, events) {
     const dist = Math.hypot(dx, dz);
     if (dist >= min || dist < 1e-4) continue;
     const nx = dx / dist, nz = dz / dist;
-    b.x = o.x + nx * min; b.z = o.z + nz * min;
+    b.x = o.x + nx * min; b.z = o.z + nz * min; b.fixN = (b.fixN || 0) + 1; b.fixSum = (b.fixSum || 0) + (min - dist); if (min - dist > b.pen) b.pen = min - dist;
     const vn = b.vx * nx + b.vz * nz;
     if (vn < 0) {
       hit(b, -vn, events, 1.25);

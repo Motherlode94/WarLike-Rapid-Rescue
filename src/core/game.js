@@ -22,14 +22,15 @@ import { LEVELS, LEVEL_ORDER } from '../world/levels.js';
 import { createInput } from '../input/input.js';
 import { createAudio } from '../audio/audio.js';
 import { loadSave, storeSave } from '../save/save.js';
-import { loadout, applyRewards } from '../save/profile.js';
+import { loadout, applyRewards, selectBoat } from '../save/profile.js';
+import { MODES } from '../missions/modes.js';
 import { computeRewards } from '../progress/economy.js';
 import { createGarage, renderWallet } from '../ui/garage.js';
 import { createJournal, renderSecondary } from '../ui/journal.js';
 import { recordRun, refreshChallenges, dailyCourse } from '../missions/challenges.js';
 import { createHud } from '../ui/hud.js';
 import { createMenus } from '../ui/menus.js';
-import { Recorder, quantize, fromQ, encodeInputs, decodeInputs, makeReplay, analyzeReplay, validateReplay, playReplay, simFromHeader, sameCourse, courseKey, ghostDelta, DEFAULT_RULES, REPLAY_FORMAT, REPLAY_VERSION } from '../replay/record.js';
+import { Recorder, quantize, fromQ, encodeInputs, decodeInputs, makeReplay, analyzeReplay, validateReplay, migrateReplay, playReplay, simFromHeader, sameCourse, courseKey, ghostDelta, DEFAULT_RULES, REPLAY_FORMAT, REPLAY_VERSION } from '../replay/record.js';
 import { loadReplays, storeReplays, addReplay, loadRun, storeRun, clearRun } from '../replay/store.js';
 import { createGhostView } from '../replay/ghostView.js';
 import { REFERENCE } from '../replay/reference.js';
@@ -55,8 +56,9 @@ export function startGame() {
 
   const input = createInput(() => { if (state === 'play') pause(); else if (state === 'pause') resume(); });
   const persist = () => menus.setStorageWarning(!storeSave(save));
-  const perf = createPerf(stage, () => ({ survivors: sim.survivors.filter(s => s.state !== 'gone' && s.state !== 'saved').length, buoys: sim.chain.length, objects: sim.world.obstacles.length + sim.world.things.length + sim.waves.length,
-                                          level: sim.level.id, boat: sim.spec.id, state }));
+  const r2 = v => Math.round(v * 100) / 100;
+  const perf = createPerf(stage, () => { const b = sim.boat; return { survivors: sim.survivors.filter(s => s.state !== 'gone' && s.state !== 'saved').length, buoys: sim.chain.length, objects: sim.world.obstacles.length + sim.world.things.length + sim.waves.length,
+    level: sim.level.id, boat: sim.spec.id, mode: sim.mode, state, step: sim.step, x: r2(b.x), z: r2(b.z), speed: r2(b.vf), kmh: Math.round(Math.abs(b.vf) * CFG.KMH), drift: r2(b.vl), hits: sim.stats.hits, bumps: sim.stats.bumps, fixN: b.fixN || 0, fixSum: r2(b.fixSum || 0) }; });
 
   function qualityName() { return save.settings.quality === 'auto' ? autoQuality : save.settings.quality; }
   function applyQuality() {
@@ -105,18 +107,21 @@ export function startGame() {
     const kind = save.settings.ghost, cand = kind === 'best' ? replays.best[courseKey(course)] : kind === 'last' ? replays.last : kind === 'import' ? replays.imported : kind === 'ref' ? REFERENCE[course.level] : null;
     ghostPath = null;
     if (!cand || !sameCourse(cand.course, course)) return;
+    if (sim.mode === 'endless' || sim.mode === 'free') return;            // parcours sans trajectoire comparable
     const a = analyzeReplay(cand); if (a.ok) ghostPath = a.path;
   }
 
-  function play(arg) { audio.unlock(); course = typeof arg === 'string' ? courseFor(arg) : { ...arg, rules: { ...arg.rules } }; begin(); }
+  function play(arg) { audio.unlock(); course = typeof arg === 'string' ? courseFor(arg) : { ...arg, rules: { d: 1, m: 0, mode: 'arcade', ...arg.rules } }; begin(); }
   function begin() {
     clearRun(); pending = null; recorder = new Recorder(); resetClock(clock);
     mount(newSim(course)); pickGhost(); state = 'play';
     menus.hide(); hud.show(true); input.setMode(save.settings.controls); input.show(true);
     hud.toast(course.mode === 'city' ? 'Arrêtez-vous près des toits pour embarquer les habitants' : course.mode === 'storm' ? 'Prenez les vagues de face et visez les tremplins'
-      : course.mode === 'custom' ? `Parcours personnalisé : ${courseLabel(course)}` : `Sauvez au moins ${OBJECTIVE} naufragés et rejoignez l'arrivée`);
+      : sim.mode !== 'arcade' ? `${MODES[sim.mode].name} : ${MODES[sim.mode].goal}` : course.mode === 'custom' ? `Parcours personnalisé : ${courseLabel(course)}` : `Sauvez au moins ${OBJECTIVE} naufragés et rejoignez l'arrivée`);
   }
-  function pause() { if (state !== 'play') return; state = 'pause'; input.show(false); saveRun(); renderSecondary(save, sim.level.id, course.mode); menus.show('pause'); }
+  function pause() { if (state !== 'play') return; state = 'pause'; input.show(false); saveRun(); renderSecondary(save, sim.level.id, course.mode); $('endFree').hidden = sim.mode !== 'free'; menus.show('pause'); }
+  // Exploration libre : c'est le joueur qui décide de la fin. Les récompenses ne portent que sur les personnes réellement sauvées.
+  $('endFree').addEventListener('click', () => { if (state === 'pause' && sim.mode === 'free') { sim.state = 'done'; menus.hide(); finish(); } });
   function resume() { state = 'play'; menus.hide(); input.setMode(save.settings.controls); input.show(true); last = performance.now(); resetClock(clock); }
   function toMenu() {
     state = 'menu'; hud.show(false); input.show(false); ghost.hide(); refreshChallenges(save); menus.setBest(save); renderWallet(save, 'mCoins', 'mGrade', 'mXp');
@@ -192,6 +197,7 @@ export function startGame() {
   }
   function watchReplay(replay) {
     const a = analyzeReplay(replay); if (!a.ok) { hud.toast(a.reason); return; }
+    replay = migrateReplay(replay);
     audio.unlock(); course = { ...replay.course, rules: { ...replay.course.rules } };
     rp = { replay, analysis: a, runs: decodeInputs(replay.inputs), ri: 0, rk: 0, speed: 1, playing: true };
     state = 'replay'; menus.hide(); input.show(false); hud.show(true); ghost.hide(); ghostPath = null;
@@ -204,7 +210,7 @@ export function startGame() {
   const journal = createJournal(save, { replays: body => renderReplays(body, { store: () => replays, watch: watchReplay, exportReplay, importText: importReplay, refresh: () => journal.render() }) });
   $('openJournal').addEventListener('click', () => { journal.open('missions'); menus.show('journal'); });
   $('closeJournal').addEventListener('click', () => menus.show('menu'));
-  const courseUI = createCourseUI({ play, toast: t2 => hud.toast(t2) });
+  const courseUI = createCourseUI({ play, toast: t2 => hud.toast(t2), save: () => save, selectBoat: id => { selectBoat(save, id); persist(); } });
   $('openCourse').addEventListener('click', () => { courseUI.open(); menus.show('custom'); });
   $('closeCourse').addEventListener('click', () => menus.show('menu'));
 
@@ -212,18 +218,18 @@ export function startGame() {
   function finish() {
     state = 'end'; input.show(false); clearRun();
     const r = computeResult(sim), mode = course.mode, key = mode, daily = mode === 'daily', own = !!save.best && key in save.best;
-    const record = daily ? r.score > save.challenges.daily.best : own && r.score > (save.best[key] || 0);
-    if (own) { if (record) save.best[key] = r.score; save.stars[key] = Math.max(save.stars[key] || 0, r.stars); }
+    const own2 = own && sim.mode === 'arcade', record = daily ? r.score > save.challenges.daily.best : own2 && r.score > (save.best[key] || 0);
+    if (own2) { if (record) save.best[key] = r.score; save.stars[key] = Math.max(save.stars[key] || 0, r.stars); }
     const rw = computeRewards(r, sim), ch = recordRun(save, { mode, levelId: sim.level.id, boat: sim.spec.id, sim, r });
     for (const l of ch.lines) { rw.lines.push(l); rw.coins += l.coins; }
     const up = applyRewards(save, rw, r);
     lastReplay = makeReplay(sim, recorder, course, new Date());
     const best = addReplay(replays, lastReplay); storeReplays(replays);
     save.runs++; persist();
-    audio.sfx(r.sunk ? 'sunk' : r.success ? 'win' : 'unload');
-    const label = (mode === 'random' ? `Parcours n° ${sim.seed}` : daily ? `Parcours du jour : ${sim.level.name}` : mode === 'custom' ? courseLabel(course) : `${sim.level.num} · ${sim.level.name}`) + (r.bonus ? ` — bonus ${r.bonus}` : '');
-    const tail = record && r.score > 0 ? ' — nouveau record !' : own && save.best[key] ? ' — record : ' + save.best[key] : best && !r.sunk ? ' — meilleur replay enregistré' : '';
-    $('eCode').textContent = encodeCourse(course);
+    audio.sfx(r.sunk && sim.mode !== 'endless' ? 'sunk' : r.failed ? 'lost' : r.success ? 'win' : 'unload');
+    const label = (mode === 'random' ? `Parcours n° ${sim.seed}` : daily ? `Parcours du jour : ${sim.level.name}` : mode === 'custom' ? courseLabel({ ...course, rules: { ...course.rules, mode: sim.mode } }) : `${sim.level.num} · ${sim.level.name}`) + (r.bonus ? ` — bonus ${r.bonus}` : '');
+    const tail = record && r.score > 0 ? ' — nouveau record !' : own2 && save.best[key] ? ' — record : ' + save.best[key] : best && !r.sunk ? ' — meilleur replay enregistré' : '';
+    $('eCode').textContent = encodeCourse({ ...course, rules: { ...course.rules, mode: sim.mode } });
     setTimeout(() => { if (state === 'end') menus.showEnd(r, label + tail, rw, up, save); }, r.sunk ? 1400 : 300);
   }
 
@@ -260,6 +266,7 @@ export function startGame() {
       else if (e.type === 'slalom') { audio.sfx(e.ok ? 'pickup' : 'bump'); hud.toast(e.ok ? `Porte validée ×${e.combo} : +${40 * e.combo}` : 'Porte manquée'); }
       else if (e.type === 'sos') { audio.sfx('sos'); hud.toast(`Appel de détresse : ${e.time} secondes pour intervenir`); }
       else if (e.type === 'gone') { audio.sfx('lost'); hud.toast('Trop tard : un naufragé a été emporté'); }
+      else if (e.type === 'sector') { audio.sfx('win'); hud.toast(`Secteur ${e.n + 1} : le courant forcit`); cam.snap(sim.boat); fx.reset(); prev.x = sim.boat.x; prev.z = sim.boat.z; prev.h = sim.boat.h; }
     }
   }
 
@@ -277,7 +284,7 @@ export function startGame() {
     bench = null; cam.snap(sim.boat); if (b.from === 'pause') { state = 'pause'; menus.show('pause'); } else toMenu();
   }
   $('perfSim').addEventListener('click', benchSim); $('perfRender').addEventListener('click', benchRender);
-  $('perfExport').addEventListener('click', async () => { const text = JSON.stringify(perf.report()); const dl = downloadText(`rapid-rescue-mesures-${Date.now()}.json`, text), cp = await copyText(text); $('perfBench').textContent = cp ? 'Relevés copiés dans le presse-papiers' + (dl ? ' et téléchargés.' : '.') : dl ? 'Relevés téléchargés.' : 'Export impossible dans ce cadre.'; });
+  $('perfExport').addEventListener('click', async () => { const text = JSON.stringify(perf.report(recorder && recorder.steps ? runHeader() : lastReplay)); const dl = downloadText(`rapid-rescue-mesures-${Date.now()}.json`, text), cp = await copyText(text); $('perfBench').textContent = cp ? 'Relevés copiés dans le presse-papiers' + (dl ? ' et téléchargés.' : '.') : dl ? 'Relevés téléchargés.' : 'Export impossible dans ce cadre.'; });
   addEventListener('keydown', e => { if (e.code === 'F3') { e.preventDefault(); perf.toggle(); } });
 
   // Les tests peuvent remplacer l'entrée du joueur (override), accélérer le temps (timeScale, maxSteps) et piloter les écrans.
@@ -301,7 +308,8 @@ export function startGame() {
         for (let i = 0; i < n && state === 'play'; i++) {
           if (i === 0 || auto) { const inp = hook.override ? (auto ? hook.override(sim) : hook.override) : input.read(); tq = quantize(inp.thr); sq = quantize(inp.steer); q.thr = fromQ(tq); q.steer = fromQ(sq); }
           keepPrev(); recorder.push(tq, sq); stepSim(sim, q, SIM_DT); steps++; handleEvents();
-          if (sim.state === 'done' || sim.state === 'sunk') finish();
+          if (perf.on) { perf.notePen(sim.boat.pen); const jump = Math.hypot(sim.boat.x - prev.x, sim.boat.z - prev.z); if (jump > 1.2 && !sim.events.some(e => e.type === 'sector')) perf.anomaly('saut de position', { step: sim.step, jump: r2(jump), x: r2(sim.boat.x), z: r2(sim.boat.z), vf: r2(sim.boat.vf) }); }
+          if (sim.state === 'done' || sim.state === 'sunk' || sim.state === 'failed') finish();
           else if (recorder.steps % 240 === 0) saveRun();
         }
       }
@@ -314,8 +322,9 @@ export function startGame() {
       // interpolation : on affiche l'état entre le pas précédent et le pas courant, puis on restaure
       const a = running ? clock.alpha : 1, rx = b.x, rz = b.z, rh = b.h;
       if (a < 1) { b.x = prev.x + (rx - prev.x) * a; b.z = prev.z + (rz - prev.z) * a; b.h = prev.h + Math.atan2(Math.sin(rh - prev.h), Math.cos(rh - prev.h)) * a; for (const s of sim.chain) if (s.px !== undefined) { s.rx = s.x; s.rz = s.z; s.x = s.px + (s.x - s.px) * a; s.z = s.pz + (s.z - s.pz) * a; } }
-      boatView.update(b, t, raw, running); survivors.update(b, boatView, t, raw); tow.update(sim, boatView);
-      fx.update(b, t, raw, running); zones.update(t); water.update(t, b.x, b.z); things.update(t, raw, stage.camera);
+      const cull = scene.fog.far + 25;                      // rien n'est dessiné au-delà du brouillard
+      boatView.update(b, t, raw, running); survivors.update(b, boatView, t, raw, cull); tow.update(sim, boatView);
+      fx.update(b, t, raw, running); zones.update(t); water.update(t, b.x, b.z); things.update(t, raw, stage.camera, state === 'bench' ? stage.camera.position.z : b.z, cull);
       ghost.update(state === 'play' ? ghostPath : null, sim.step + a, t);
       // brume : bancs de brume du niveau, ou brume épaisse imposée par le parcours
       const inFog = (sim.rules.m & 4) || sim.world.things.some(th => th.type === 'fog' && b.z < th.z0 && b.z > th.z1), pal = stage.palette;
@@ -335,6 +344,7 @@ export function startGame() {
       stage.followSun(b.x, b.z);
       if (state === 'play' || state === 'replay') {
         hud.update(sim, raw);
+        const gm = sim.mode; hud.setMode(gm === 'time' ? `Chrono ${Math.ceil(sim.timeLeft)} s` : gm === 'survival' ? 'La coque prend l\'eau' : gm === 'urgent' ? `Emportés ${sim.gone} / 3` : gm === 'endless' ? `Secteur ${sim.sector + 1}` : gm === 'full' ? 'Sauvez tout le monde' : gm === 'free' ? 'Exploration libre' : '', (gm === 'time' && sim.timeLeft < 10) || (gm === 'urgent' && sim.gone >= 2));
         if (ghostPath && state === 'play' && (deltaT += raw) > 0.25) { deltaT = 0; const d = ghostDelta(ghostPath, sim.step, b.z); hud.setGhost(d === null ? '' : `Fantôme ${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(1)} s`, d !== null && d < 0); }
         else if (!ghostPath) hud.setGhost('', false);
       }
@@ -342,6 +352,7 @@ export function startGame() {
       audio.engine(b.vf, b.thr, running);
       b.x = rx; b.z = rz; b.h = rh; if (a < 1) for (const s of sim.chain) if (s.rx !== undefined) { s.x = s.rx; s.z = s.rz; s.rx = undefined; }
     } else audio.engine(0, 0, false);
+    if (perf.on && raw > 0.2 && state === 'play') perf.anomaly('image longue', { ms: Math.round(raw * 1000), step: sim.step });
     stage.tick(raw); perf.gpuBegin(); stage.render(t); perf.gpuEnd();
     perf.addCpu(performance.now() - t1); perf.frame(raw);
     if (state === 'bench') { const info = stage.renderer.info.render; bench.calls += info.calls; bench.tris += info.triangles; if (bench.t >= bench.dur) endBench(); }
@@ -355,7 +366,12 @@ export function startGame() {
   toMenu();
   // Perte du contexte graphique (pilote, mise en veille, trop d'onglets 3D) : pause, puis rechargement.
   const cv = stage.renderer.domElement;
-  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); suspend(); const f = $('fatal'); f.hidden = false; f.textContent = "L'affichage 3D a été interrompu par le navigateur. Rechargez la page : la partie en cours pourra être reprise."; });
-  cv.addEventListener('webglcontextrestored', () => location.reload());
+  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); perf.anomaly('contexte perdu', { step: sim.step, state }); suspend(); const f = $('fatal'); f.hidden = false; f.textContent = "L'affichage 3D a été interrompu par le navigateur. Il se rétablit normalement seul ; sinon rechargez la page : la partie en cours est enregistrée et pourra être reprise."; });
+  // Restauration : Three.js recrée ses ressources ; la partie reste en pause là où elle était, sans rechargement.
+  // Si le rendu échoue malgré tout, la partie reste enregistrée et reprend après rechargement.
+  cv.addEventListener('webglcontextrestored', () => {
+    perf.anomaly('contexte restauré', { step: sim.step, state }); $('fatal').hidden = true; last = performance.now(); resetClock(clock);
+    try { stage.renderer.shadowMap.needsUpdate = true; stage.resize(); hud.toast('Affichage 3D rétabli'); } catch (err) { perf.anomaly('restauration échouée', { message: String(err) }); location.reload(); }
+  });
   requestAnimationFrame(frame);
 }

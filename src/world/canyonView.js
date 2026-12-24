@@ -27,9 +27,10 @@ export function buildCanyon(track, quality, themeName = 'canyon') {
     const n = (z, k, f) => noise1(z * f + k * 31.7, sd + k);
     zs.forEach((z, i) => {
       const c = track.cx(z), w = track.hw(z);
-      const prof = th.quay ? [[w - 0.3, -5], [w + 0.2, 1.5], [w + 0.45, 1.75], [w + 3, 1.75], [w + 3.2, 1.95], [w + 260, 1.95]] : [
-        [w - 0.3, -5],
-        [w + 0.5 + n(z, 1, 0.11) * 1.5, 0.9 + n(z, 2, 0.09) * 1.3],
+      // La berge visible est calée sur la limite de collision : la coque touche là où l'on voit la paroi.
+      const prof = th.quay ? [[w - 0.75, -5], [w - 0.25, 1.5], [w + 0.45, 1.75], [w + 3, 1.75], [w + 3.2, 1.95], [w + 260, 1.95]] : [
+        [w - 1.1, -5],
+        [w - 0.1 + n(z, 1, 0.11) * 0.9, 0.9 + n(z, 2, 0.09) * 1.3],
         [w + (2.0 + n(z, 3, 0.07) * 3.2) * out, (5 + n(z, 4, 0.05) * 4.5) * hs],
         [w + (3.4 + n(z, 5, 0.045) * 5.5) * out, (12 + n(z, 6, 0.04) * 6.5) * hs],
         [w + (7.5 + n(z, 7, 0.03) * 9) * out, (19 + n(z, 8, 0.025) * 13) * hs],

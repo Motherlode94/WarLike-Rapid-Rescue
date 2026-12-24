@@ -1,8 +1,11 @@
 // Constantes partagées par la simulation et le rendu.
-export const VERSION = '0.6.0';
+export const VERSION = '0.7.0';
 // Version des règles de simulation. À incrémenter dès qu'un changement modifie le déroulement
 // d'une partie : les replays et les codes de parcours des versions précédentes sont alors refusés.
 export const SIM_VERSION = 1;
+// Versions de règles que ce moteur sait rejouer fidèlement. Tant que les replays de référence
+// des versions précédentes (tests/fixtures) se rejouent à l'identique, la liste ne change pas.
+export const RULES_SUPPORTED = [1];
 
 export const CFG = {
   CLASSIC_SEED: 94,     // parcours « classique », identique à chaque partie

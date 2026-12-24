@@ -17,9 +17,9 @@ export function createHud() {
     flash() { const f = $('flash'); f.style.transition = 'none'; f.style.opacity = 0.9; requestAnimationFrame(() => { f.style.transition = 'opacity .5s'; f.style.opacity = 0; }); },
     update(sim, dt) {
       const c = counts(sim), b = sim.boat;
-      set('nSaved', c.saved); set('nSeats', c.seats); set('nAb', c.aboard); set('nTow', c.towed); set('nSea', c.water);
+      set('nSaved', c.saved); set('nObj', sim.objective > 0 ? sim.objective : '∞'); set('nSeats', c.seats); set('nAb', c.aboard); set('nTow', c.towed); set('nSea', c.water);
       set('time', fmtTime(sim.time)); set('speed', Math.round(Math.abs(b.vf) * CFG.KMH));
-      $('nSaved').parentElement.classList.toggle('ok', c.saved >= OBJECTIVE);
+      $('nSaved').parentElement.classList.toggle('ok', sim.objective > 0 && c.saved >= sim.objective);
       const p = progress(sim) * 100;
       $('progFill').style.width = p + '%'; $('progBoat').style.left = p + '%';
       const hull = Math.round(b.hull);
@@ -27,6 +27,7 @@ export function createHud() {
       if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').style.opacity = 0; }
     },
     setGhost(text, ahead) { const g = $('ghostDelta'); if (last.ghost !== text) { last.ghost = text; g.textContent = text; g.hidden = !text; } g.classList.toggle('ahead', !!ahead); },
+    setMode(text, alert) { const g = $('modeInfo'); if (last.mode !== text) { last.mode = text; g.textContent = text; g.hidden = !text; } g.classList.toggle('alert', !!alert); },
     setMidTick(frac) { $('progMid').style.left = frac * 100 + '%'; },
   };
 }

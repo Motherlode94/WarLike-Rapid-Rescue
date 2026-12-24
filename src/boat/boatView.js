@@ -4,6 +4,7 @@ import * as THREE from '../three.js';
 import { waveHeight } from '../water/water.js';
 import { clamp } from '../core/config.js';
 import { COSMETICS, DEFAULT_COSMETICS } from './cosmetics.js';
+import { mergeStatic } from '../rendering/merge.js';
 
 export const DECK_Y = 0.5;
 const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.7, ...o });
@@ -95,8 +96,8 @@ function buildModel(id, cos) {
 
   // Gyrophare (couleur selon l'équipement)
   const beaconCol = cos.gear === 'blue' ? 0x2a7de1 : 0xff7a1a;
-  anim.beacon = add(new THREE.CylinderGeometry(0.11, 0.13, 0.2, 8), new THREE.MeshStandardMaterial({ color: beaconCol, emissive: beaconCol }), 0, roofY + 0.1, C.z - (C.open ? 0.25 : C.d * 0.3));
-  if (M.radar) { anim.radar = add(new THREE.BoxGeometry(0.7, 0.08, 0.14), white, 0, roofY + 0.12, C.z + (C.open ? 0.35 : C.d * 0.2)); }
+  anim.beacon = add(new THREE.CylinderGeometry(0.11, 0.13, 0.2, 8), new THREE.MeshStandardMaterial({ color: beaconCol, emissive: beaconCol }), 0, roofY + 0.1, C.z - (C.open ? 0.25 : C.d * 0.3)); anim.beacon.userData.dyn = true;
+  if (M.radar) { anim.radar = add(new THREE.BoxGeometry(0.7, 0.08, 0.14), white, 0, roofY + 0.12, C.z + (C.open ? 0.35 : C.d * 0.2)); anim.radar.userData.dyn = true; }
   if (M.mast) { add(new THREE.CylinderGeometry(0.06, 0.08, 2.4, 6), metal, 0, roofY + 1.2, C.z + 0.6); add(new THREE.BoxGeometry(1.4, 0.06, 0.06), metal, 0, roofY + 1.9, C.z + 0.6); add(new THREE.SphereGeometry(0.22, 8, 6), white, 0, roofY + 2.5, C.z + 0.6); }
   if (M.rail) for (const s of [-1, 1]) { add(new THREE.BoxGeometry(0.04, 0.04, stern + bow * 0.5), metal, s * w * 0.95, DECK_Y + 0.62, (stern - bow * 0.5) / 2); for (let z = -bow * 0.5; z <= stern; z += 1.4) add(new THREE.CylinderGeometry(0.025, 0.025, 0.62, 4), metal, s * w * 0.95, DECK_Y + 0.31, z); }
   if (M.spoiler) { add(new THREE.BoxGeometry(w * 1.9, 0.07, 0.5), accent, 0, DECK_Y + 0.75, stern - 0.4); for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.07, 0.5, 0.4), dark, s * w * 0.8, DECK_Y + 0.5, stern - 0.4); }
@@ -104,14 +105,14 @@ function buildModel(id, cos) {
   if (M.fan) {                                            // hélice carénée de l'aéroglisseur
     const z = stern - 0.7, y = DECK_Y + 1.25;
     const duct = add(new THREE.TorusGeometry(1.05, 0.16, 8, 20), accent, 0, y, z);
-    const hub = new THREE.Group(); hub.position.set(0, y, z); g.add(hub);
+    const hub = new THREE.Group(); hub.position.set(0, y, z); hub.userData.dyn = true; g.add(hub);
     for (let i = 0; i < 4; i++) { const piv = new THREE.Group(); piv.rotation.z = i * Math.PI / 2; const b = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.2, 0.04), metal); b.position.x = 0.5; piv.add(b); hub.add(piv); }
     anim.spin.push(hub); duct.castShadow = true;
     for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.12, 1.1, 0.12), dark, s * 0.75, DECK_Y + 0.55, z);
-    anim.rudders = [-1, 1].map(s => add(new THREE.BoxGeometry(0.05, 1.5, 0.7), white, s * 0.45, y, z + 0.6));
+    anim.rudders = [-1, 1].map(s => { const r = add(new THREE.BoxGeometry(0.05, 1.5, 0.7), white, s * 0.45, y, z + 0.6); r.userData.dyn = true; return r; });
   }
   for (let i = 0; i < (M.motors || 0); i++) {             // moteurs hors-bord
-    const mg = new THREE.Group(); mg.position.set(M.motors === 2 ? (i ? 0.45 : -0.45) : 0, 0.55, stern + 0.2); g.add(mg); anim.motors.push(mg);
+    const mg = new THREE.Group(); mg.position.set(M.motors === 2 ? (i ? 0.45 : -0.45) : 0, 0.55, stern + 0.2); mg.userData.dyn = true; g.add(mg); anim.motors.push(mg);
     add(new THREE.BoxGeometry(0.5, 0.55, 0.62), dark, 0, 0.42, 0.18, mg); add(new THREE.BoxGeometry(0.42, 0.1, 0.5), accent, 0, 0.72, 0.18, mg); add(new THREE.BoxGeometry(0.16, 1.0, 0.22), dark, 0, -0.3, 0.22, mg);
     const prop = new THREE.Group(); prop.position.set(0, -0.72, 0.4); mg.add(prop); anim.props.push(prop);
     for (let k = 0; k < 3; k++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.1, 0.03), std(0x9aa3a8)); b.position.x = 0.14; const piv = new THREE.Group(); piv.rotation.z = k * 2.094; piv.add(b); prop.add(piv); }
@@ -129,6 +130,8 @@ function buildModel(id, cos) {
   // Flamme du turbo
   anim.flame = new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.8, 8), new THREE.MeshBasicMaterial({ color: 0xffb020, transparent: true, opacity: 0.85 }));
   anim.flame.rotation.x = Math.PI / 2; anim.flame.position.set(0, 0.5, stern + 1.3); anim.flame.visible = false; g.add(anim.flame);
+  if (anim.flag) anim.flag.userData.dyn = true;
+  mergeStatic(g);                                       // coque, pont, cabine, rambardes : un seul appel de dessin
   return { g, anim, M };
 }
 

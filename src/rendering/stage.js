@@ -54,7 +54,7 @@ export function createStage(canvas) {
       sun.color.set(p.sun); sun.intensity = p.sunInt; sunDir.set(...p.sunDir).normalize();
     },
     setQuality(name) {
-      stage.qualityName = name; stage.quality = QUALITY[name]; stage.scale = 1; stage._lowT = 0;
+      stage.qualityName = name; stage.quality = QUALITY[name]; stage.scale = 1; stage._lowT = 0; stage.scaleChanges = 0;
       renderer.shadowMap.enabled = stage.quality.shadows; sun.castShadow = stage.quality.shadows;
       scene.traverse(o => { if (o.material && !o.material.isShaderMaterial) o.material.needsUpdate = true; });
       sky.setQuality(stage.quality); stage.resize();
@@ -77,7 +77,7 @@ export function createStage(canvas) {
       let s = stage.scale;
       stage._slow = stage.fps < 48 ? (stage._slow || 0) + 1 : 0; stage._fast = stage.fps > 58 ? (stage._fast || 0) + 1 : 0;
       if (stage._slow >= 2) { s = Math.max(0.5, s - 0.15); stage._slow = 0; } else if (stage._fast >= 8) { s = Math.min(1, s + 0.1); stage._fast = 0; }
-      if (s !== stage.scale) { stage.scale = s; stage.resize(); }
+      if (s !== stage.scale) { stage.scale = s; stage.scaleChanges = (stage.scaleChanges || 0) + 1; stage.resize(); }
       stage._lowT = stage.fps < 30 && stage.scale <= 0.5 ? stage._lowT + 1 : 0;
       if (stage.auto && stage._lowT >= 4) {
         const i = QUALITY_ORDER.indexOf(stage.qualityName);
@@ -88,7 +88,8 @@ export function createStage(canvas) {
     followSun(x, z) {
       sun.target.position.set(x, 0, z); sun.position.set(x + sunDir.x * 90, sunDir.y * 90, z + sunDir.z * 90);
     },
-    render(t) { sky.update(t, camera); renderer.render(scene, camera); },
+    // Ombres : la carte d'ombres n'est recalculée qu'une image sur deux (le soleil et le décor bougent peu).
+    render(t) { sky.update(t, camera); if (stage.quality.shadows) { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = (stage._sf = (stage._sf || 0) + 1) % 2 === 0; } renderer.render(scene, camera); },
   };
   window.addEventListener('resize', () => stage.resize());
   return stage;
@@ -97,7 +98,7 @@ export function createStage(canvas) {
 export function disposeTree(obj) {
   obj.traverse(o => {
     if (o.geometry) o.geometry.dispose();
-    const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { if (x.map && !x.map.userData.shared) x.map.dispose(); x.dispose(); });
+    const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { if (x.userData.shared) return; if (x.map && !x.map.userData.shared) x.map.dispose(); x.dispose(); });
   });
   if (obj.parent) obj.parent.remove(obj);
 }

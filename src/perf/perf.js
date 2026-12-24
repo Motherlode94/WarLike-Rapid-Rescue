@@ -8,7 +8,7 @@ export function createPerf(stage, getContext) {
   const panel = document.getElementById('perf'), out = document.getElementById('perfText');
   let on = false, frames = 0, acc = 0, simMs = 0, cpuMs = 0, steps = 0, worst = 0, gpuNs = null, gpuAcc = 0, gpuN = 0, pending = [], active = null, lastText = 0;
   const bufSize = new Vector2();
-  const samples = [], benches = [], t0 = performance.now(); let total = 0, totalFrames = 0;
+  const samples = [], benches = [], anomalies = [], t0 = performance.now(); let penMax = 0, ctxLost = 0, ctxRestored = 0; let total = 0, totalFrames = 0;
   const mem = () => (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null);
 
   const perf = {
@@ -16,6 +16,10 @@ export function createPerf(stage, getContext) {
     toggle(v) { on = v === undefined ? !on : v; panel.hidden = !on; },
     addSim(ms, n) { simMs += ms; steps += n; },
     addCpu(ms) { cpuMs += ms; },
+    notePen(p) { if (p > penMax) penMax = p; },
+    // Anomalie : événement inattendu (saut de position, image très longue, perte du contexte graphique), toujours consigné.
+    anomaly(kind, data) { anomalies.push({ t: Math.round((performance.now() - t0) / 100) / 10, kind, ...data }); if (anomalies.length > 300) anomalies.shift(); if (kind === 'contexte perdu') ctxLost++; if (kind === 'contexte restauré') ctxRestored++; },
+    get anomalies() { return anomalies; },
     // Temps GPU : requête asynchrone, lue quelques images plus tard quand le pilote la fournit.
     gpuBegin() { if (!on || !ext || active) return; try { active = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, active); } catch (_) { active = null; } },
     gpuEnd() {
@@ -40,7 +44,7 @@ export function createPerf(stage, getContext) {
         frameMs: Math.round(acc / frames * 10000) / 10, worstMs: Math.round(worst * 10000) / 10,
         simMs: Math.round(simMs / frames * 1000) / 1000, simStepUs: steps ? Math.round(simMs / steps * 1000) : 0, stepsPerFrame: Math.round(steps / frames * 100) / 100,
         cpuRenderMs: Math.round(cpuMs / frames * 100) / 100, gpuMs: gpuNs === null ? null : Math.round(gpuNs / 1e4) / 100,
-        calls: info.calls, triangles: info.triangles, width: size.x, height: size.y, quality: stage.qualityName, scale: stage.scale, memMb: mem(), ...c,
+        calls: info.calls, triangles: info.triangles, width: size.x, height: size.y, quality: stage.qualityName, scale: stage.scale, scaleChanges: stage.scaleChanges || 0, memMb: mem(), penMax: Math.round(penMax * 1000) / 1000, anomalies: anomalies.length, ...c,
       };
       samples.push(s); if (samples.length > 1200) samples.shift();
       out.textContent =
@@ -50,12 +54,16 @@ export function createPerf(stage, getContext) {
         `survivants ${c.survivors}  bouées ${c.buoys}  objets actifs ${c.objects}\n` +
         `appels ${s.calls}  triangles ${s.triangles}\n` +
         `résolution ${s.width}×${s.height} (échelle ${Math.round(s.scale * 100)} %)  profil ${s.quality}\n` +
-        `mémoire ${s.memMb === null ? 'non mesurable ici' : s.memMb + ' Mo'}  ${c.level}/${c.boat}  ${c.state}`;
+        `mémoire ${s.memMb === null ? 'non mesurable ici' : s.memMb + ' Mo'}  ${c.level}/${c.boat}/${c.mode}  ${c.state}\n` +
+        `position x ${c.x} z ${c.z}  vitesse ${c.speed} u/s (${c.kmh} km/h), dérive ${c.drift}\n` +
+        `collisions ${c.hits} chocs, ${c.bumps} frottements  corrections ${c.fixN} (cumul ${c.fixSum} u)  pénétration max ${s.penMax} u\n` +
+        `changements de résolution ${s.scaleChanges}  pas ${c.step}  anomalies ${anomalies.length}  contexte perdu ${ctxLost}, restauré ${ctxRestored}`;
+      penMax = 0;
       frames = 0; acc = 0; simMs = 0; cpuMs = 0; steps = 0; worst = 0;
     },
     addBench(b) { benches.push({ at: new Date().toISOString(), ...b }); },
-    report() {
-      return { game: VERSION, sim: SIM_VERSION, date: new Date().toISOString(), userAgent: navigator.userAgent, devicePixelRatio: window.devicePixelRatio, screen: `${screen.width}×${screen.height}`,
+    report(run = null) {
+      return { run, anomalies, contextLost: ctxLost, contextRestored: ctxRestored, game: VERSION, sim: SIM_VERSION, date: new Date().toISOString(), userAgent: navigator.userAgent, devicePixelRatio: window.devicePixelRatio, screen: `${screen.width}×${screen.height}`,
                viewport: `${innerWidth}×${innerHeight}`, cores: navigator.hardwareConcurrency || null, gpuTimer: !!ext, memoryApi: !!performance.memory, benches, samples };
     },
   };

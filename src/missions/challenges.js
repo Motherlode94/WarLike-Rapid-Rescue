@@ -13,6 +13,15 @@ export const MEDALS = {
   side: { name: 'Mission complète', desc: 'Remplir les trois objectifs secondaires' },
 };
 export const MEDAL_ORDER = ['rescue', 'clean', 'time', 'secure', 'side'];
+// Médailles propres aux modes de jeu (une fois chacune).
+export const MODE_MEDALS = {
+  time: [['time_win', 'Dans les temps', 'Réussir un contre-la-montre', r => r.success], ['time_20', 'Large avance', 'Finir avec au moins 20 s au chrono', r => r.success && r.timeLeft >= 20]],
+  survival: [['surv_win', 'Insubmersible', 'Réussir une survie', r => r.success], ['surv_50', 'À peine mouillé', 'Finir une survie avec au moins 50 % de coque', r => r.success && r.hull >= 50]],
+  full: [['full_win', 'Personne à l\'eau', 'Réussir un sauvetage intégral', r => r.success], ['full_clean', 'Sans une rayure', 'Sauvetage intégral sans collision', (r, sim) => r.success && sim.stats.hits === 0]],
+  free: [['free_all', 'Tour complet', 'Sauver tout le monde en exploration libre', r => r.saved >= r.total]],
+  urgent: [['urg_win', 'Premier arrivé', 'Réussir une intervention d\'urgence', r => r.success], ['urg_all', 'Tous à temps', 'Intervention sans aucune personne emportée', r => r.success && r.gone === 0]],
+  endless: [['end_3', 'Endurance', 'Atteindre le secteur 3', r => r.sector >= 3], ['end_30', 'Trente vies', 'Sauver 30 personnes en une partie', r => r.saved >= 30]],
+};
 export const MEDAL_COINS = 60, SECONDARY_COINS = 30, DAILY_COINS = 60, WEEKLY_COINS = 200, DAILY_COURSE_COINS = 80;
 
 export const SECONDARY = {
@@ -76,7 +85,7 @@ export function missionLabel(m) {
 
 export function defaultChallenges() {
   return { medals: { canyon: [], city: [], storm: [] }, secondary: { canyon: [false, false, false], city: [false, false, false], storm: [false, false, false] },
-           missions: { day: '', daily: [], week: '', weekly: [] }, daily: { key: '', best: 0, stars: 0, done: false }, history: [], records: {}, seen: [] };
+           modeMedals: {}, modeStats: {}, missions: { day: '', daily: [], week: '', weekly: [] }, daily: { key: '', best: 0, stars: 0, done: false }, history: [], records: {}, seen: [] };
 }
 
 // Renouvelle missions et objectifs quand le jour ou la semaine change. Rien n'est retiré au joueur.
@@ -93,7 +102,16 @@ export function refreshChallenges(save, now = new Date()) {
 export function recordRun(save, { mode, levelId, boat, sim, r, now = new Date() }) {
   const c = refreshChallenges(save, now), lines = [], ev = evaluateRun(sim, r, levelId), fresh = [];
   const finished = sim.state === 'done';
-  if (c.medals[levelId] && (mode === levelId || mode === 'daily')) {      // ni parcours aléatoire ni parcours personnalisé
+  const gm = sim.mode || 'arcade', std = sim.rules.d === 1 && sim.rules.m === 0;
+  // Statistiques et médailles du mode de jeu
+  const ms = c.modeStats[gm] = c.modeStats[gm] || { runs: 0, wins: 0, saved: 0, best: {} };
+  ms.runs++; if (r.success) ms.wins++; ms.saved += r.saved; if (r.score > (ms.best[levelId] || 0)) ms.best[levelId] = r.score;
+  if (gm === 'endless') ms.sector = Math.max(ms.sector || 0, r.sector); if (gm === 'time' && r.success) ms.timeLeft = Math.max(ms.timeLeft || 0, r.timeLeft);
+  for (const [id, name, , test] of MODE_MEDALS[gm] || []) {
+    const got = c.modeMedals[gm] = c.modeMedals[gm] || [];
+    if (!got.includes(id) && test(r, sim)) { got.push(id); fresh.push(id); lines.push({ label: `Médaille : ${name}`, coins: MEDAL_COINS }); }
+  }
+  if (gm === 'arcade' && std && c.medals[levelId] && (mode === levelId || mode === 'daily')) {      // médailles de niveau : Arcade, règles normales, parcours officiel
     c.secondary[levelId] = c.secondary[levelId].map((had, i) => { if (!had && ev.secondary[i]) { lines.push({ label: `Objectif : ${SECONDARY[levelId][i][0]}`, coins: SECONDARY_COINS }); return true; } return had; });
     if (c.secondary[levelId].every(Boolean)) ev.medals.push('side');
     for (const m of ev.medals) if (!c.medals[levelId].includes(m)) { c.medals[levelId].push(m); fresh.push(m); lines.push({ label: `Médaille : ${MEDALS[m].name}`, coins: MEDAL_COINS }); }
@@ -102,7 +120,7 @@ export function recordRun(save, { mode, levelId, boat, sim, r, now = new Date() 
     if (!c.daily.done && r.saved > 0) { c.daily.done = true; lines.push({ label: 'Parcours du jour terminé', coins: DAILY_COURSE_COINS }); }
     c.daily.best = Math.max(c.daily.best, r.score); c.daily.stars = Math.max(c.daily.stars, r.stars);
   }
-  const gain = { save: r.saved, stars: r.sunk ? 0 : r.stars, clean: r.success && sim.stats.hits === 0 ? 1 : 0, animal: r.dogs, daily: mode === 'daily' && finished && r.saved > 0 ? 1 : 0,
+  const gain = { save: r.saved, stars: r.sunk || gm === 'free' ? 0 : r.stars, clean: r.success && gm !== 'free' && sim.stats.hits === 0 ? 1 : 0, animal: r.dogs, daily: mode === 'daily' && finished && r.saved > 0 ? 1 : 0,
                  tow: sim.stats.towed, medal: fresh.length };
   const advance = (list, coins, word) => { for (const m of list) {
     if (m.done) continue;
@@ -113,7 +131,7 @@ export function recordRun(save, { mode, levelId, boat, sim, r, now = new Date() 
   for (const k in sim.seen) if (!c.seen.includes(k)) c.seen.push(k);
   const key = mode === 'daily' ? 'daily' : mode === 'random' ? 'random' : mode === 'custom' ? 'custom' : levelId;
   c.records[key] = c.records[key] || {}; const isRecord = r.score > (c.records[key][boat] || 0); if (isRecord) c.records[key][boat] = r.score;
-  c.history.unshift({ d: now.toISOString().slice(0, 16), mode: key, level: levelId, boat, score: r.score, saved: r.saved, stars: r.stars, time: Math.round(r.time), sunk: r.sunk });
+  c.history.unshift({ d: now.toISOString().slice(0, 16), gm, mode: key, level: levelId, boat, score: r.score, saved: r.saved, stars: r.stars, time: Math.round(r.time), sunk: r.sunk });
   c.history.length = Math.min(c.history.length, 30);
   return { lines, newMedals: fresh, secondary: ev.secondary, isBoatRecord: isRecord };
 }

@@ -58,7 +58,7 @@ Limites du plan gratuit relevées dans la documentation Cloudflare le 24 décemb
 - Workers : 100 000 requêtes par jour, 10 ms de temps processeur par requête.
 - Durable Objects : disponibles sur le plan gratuit uniquement avec le stockage SQLite ; 1 Go par objet, 5 Go au total par compte ; des plafonds quotidiens de lignes lues et écrites, au-delà desquels les objets ne démarrent plus jusqu'à la remise à zéro.
 
-Conséquences : la limite de 10 ms rend le rejeu complet d'une partie incertain sur le plan gratuit ; c'est le premier point à mesurer avec un prototype local (Miniflare), sans rien déployer. Si le rejeu ne tient pas, les replis sont le rejeu échantillonné, le rejeu en plusieurs requêtes, ou un classement « non vérifié » clairement étiqueté.
+Conséquences : la limite de 10 ms rend le rejeu complet d'une partie incertain sur le plan gratuit ; mesuré en local dans workerd en v0.7 (voir plus bas), sans rien déployer. Si le rejeu ne tient pas, les replis sont le rejeu échantillonné, le rejeu en plusieurs requêtes, ou un classement « non vérifié » clairement étiqueté.
 
 Sources : [limites des Durable Objects](https://developers.cloudflare.com/durable-objects/platform/limits/), [tarifs des Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/), [Durable Objects sur le plan gratuit](https://developers.cloudflare.com/changelog/post/2025-04-07-durable-objects-free-tier/), [limites de Workers](https://developers.cloudflare.com/workers/platform/limits/).
 
@@ -89,6 +89,62 @@ Lecture des résultats :
 - **Froid contre chaud** : l'écart est d'un facteur 7 à 17. C'est le point le plus important : un rejeu exécuté dans un isolat qui vient de démarrer coûte de l'ordre de 100 à 250 ms de processeur, pas 20.
 
 **Conséquence pour le plan gratuit** (10 ms de processeur par requête Workers) : un rejeu complet ne tient pas. À chaud, seul le canyon passe sous 10 ms ; les autres niveaux demandent 17 à 29 ms, et à froid tous dépassent la limite d'un facteur 10 à 25. Il ne faut donc pas compter sur un rejeu complet dans une requête du plan gratuit.
+
+## Mesure dans workerd, en local (v0.7)
+
+`node tools/bench-workerd.mjs DOSSIER` regroupe le moteur de rejeu en un module, le charge dans **workerd** (le moteur d'exécution libre des Workers, version 2026-12-17) lancé sur cette machine, et lui envoie des replays par HTTP local. Rien n'est créé ni déployé chez Cloudflare. La mesure est le **temps processeur du processus workerd** (lu dans `/proc`), pas un temps de réponse ; une requête à vide est déduite. Relevés : `docs/replay-cost-workerd.json`.
+
+| Scénario | Pas | À chaud (CPU) | À froid, médiane (CPU) |
+| --- | --- | --- | --- |
+| Canyon, pneumatique | 6669 | 6.15 ms | 60 ms |
+| Ville, pneumatique | 7425 | 19.5 ms | 100 ms |
+| Tempête, pneumatique | 6007 | 15.35 ms | 110 ms |
+| Ville, sauvetage lourd amélioré (8 places, 16 bouées) | 9736 | 23.45 ms | 90 ms |
+| Tempête, aéroglisseur | 8554 | 21 ms | 120 ms |
+| Tempête difficile, courant fort, bateau rapide | 5691 | 18.25 ms | 110 ms |
+
+Lecture :
+
+- À chaud, workerd donne les mêmes ordres de grandeur que Node (même moteur V8) : seul le canyon passe sous 10 ms, les autres niveaux demandent 15 à 24 ms.
+- À froid, le premier rejeu coûte 60 à 120 ms, la résolution du compteur étant de 10 ms.
+- Ces temps sont ceux de cette machine de développement, pas du matériel de Cloudflare, et le temps de démarrage facturé peut être compté différemment en production. La conclusion ne change pas : **un rejeu complet dans une requête du plan gratuit (10 ms) n'est pas fiable.** La documentation indique une certaine tolérance pour un dépassement occasionnel, pas pour un dépassement systématique.
+
+## Classement par Durable Object SQLite : étude (v0.7)
+
+Un Durable Object à stockage SQLite par classement (niveau × mode × saison), derrière un Worker frontal. Schéma envisagé :
+
+```sql
+CREATE TABLE scores (
+  id INTEGER PRIMARY KEY, player TEXT NOT NULL, name TEXT NOT NULL,
+  score INTEGER NOT NULL, time_ms INTEGER NOT NULL, boat TEXT NOT NULL,
+  rules INTEGER NOT NULL,            -- version des règles de simulation
+  status TEXT NOT NULL,              -- 'provisoire' | 'verifie' | 'rejete' | 'non_verifiable'
+  replay_hash TEXT NOT NULL, replay BLOB, received INTEGER NOT NULL, checked INTEGER
+);
+CREATE INDEX by_rank ON scores (status, score DESC, time_ms ASC);
+CREATE UNIQUE INDEX one_best ON scores (player, rules);
+```
+
+### Scores provisoires et vérification différée
+
+1. **Dépôt** : le Worker reçoit le replay (10 à 20 ko), contrôle sa forme (moins d'une milliseconde) et le transmet à l'objet, qui l'enregistre avec le statut `provisoire`. Coût : quelques lectures et une écriture.
+2. **Affichage** : un score provisoire apparaît marqué « en attente de vérification », dans une liste distincte ou grisé. **Il n'est jamais présenté comme vérifié**, ne donne ni rang officiel ni récompense.
+3. **Vérification** : plus tard, le replay est rejoué en entier par le serveur ; l'empreinte finale et le score recalculé doivent correspondre. Le statut passe à `verifie` ou `rejete`.
+4. **Règles inconnues** : un replay d'une version de règles que le serveur ne sait plus rejouer reste `non_verifiable`, hors classement officiel.
+
+Où faire tourner l'étape 3, à budget nul :
+
+| Piste | Principe | Réserve |
+| --- | --- | --- |
+| Rejeu découpé | L'objet rejoue 2 000 pas par invocation et mémorise l'état entre deux | La simulation devrait être sérialisable (elle ne l'est pas aujourd'hui) ; multiplie les requêtes et les écritures |
+| Alarme du Durable Object | La file est traitée par une alarme, hors de la requête du joueur | La limite de temps processeur d'une alarme sur le plan gratuit reste à confirmer dans la documentation au moment de décider |
+| Vérification à la demande | Seuls les scores qui entreraient dans les 100 premiers sont rejoués | Réduit le volume, pas le coût unitaire |
+| Vérification hors Cloudflare | Un script lancé à la main ou par une tâche planifiée gratuite récupère les replays provisoires, les rejoue sous Node (7 à 29 ms) et renvoie les verdicts signés | Introduit un second service : nécessite une autorisation |
+| Plan payant | Limite portée à 30 s par requête | Hors budget : nécessite une autorisation |
+
+Limites du plan gratuit à surveiller : 100 000 requêtes par jour, 10 ms de processeur par requête, stockage SQLite limité à 5 Go par compte, plafonds quotidiens de lignes lues et écrites au-delà desquels les objets ne démarrent plus avant minuit UTC. Un classement par objet borne naturellement les lectures (les 100 premiers, puis le voisinage du joueur).
+
+Ce que la v0.7 apporte déjà à ce projet, sans serveur : format de replay et version des règles séparés, mode de jeu dans l'en-tête, codes de parcours par mode, et la règle d'affichage « jamais vérifié sans rejeu avec les bonnes règles », appliquée dès maintenant aux replays importés.
 
 ## Architectures comparées
 

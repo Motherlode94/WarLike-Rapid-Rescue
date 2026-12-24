@@ -31,7 +31,7 @@ if (process.argv[2] === '--cold') {
   let text = ''; process.stdin.setEncoding('utf8'); for await (const ch of process.stdin) text += ch;
   const t0 = cpuMs(), replay = JSON.parse(text), ok = verify(replay), t1 = cpuMs();
   process.stdout.write(JSON.stringify({ ok, coldMs: t1 - t0 }));
-} else {
+} else if (import.meta.url === `file://${process.argv[1]}`) {
   const self = fileURLToPath(import.meta.url), rows = [];
   for (let i = 0; i < SCENARIOS.length; i++) {
     const [name, c, boat, up] = SCENARIOS[i], { replay, sim, rec } = recordBotRun(c, boat, up), text = JSON.stringify(replay);

@@ -1,9 +1,10 @@
 // Naufragés : récupération à bord ou sur une bouée, débarquement dans les zones sûres.
 import { CFG } from '../core/config.js';
+import { onZone } from '../missions/modes.js';
 
 export function makeSurvivors(world) {
   return world.survivors.map((s, i) => ({
-    id: i, x: s.x, z: s.z, vx: 0, vz: 0, look: s.look, phase: s.phase,
+    id: i, x: s.x, z: s.z, ox: s.x, oz: s.z, vx: 0, vz: 0, look: s.look, phase: s.phase,
     state: 'water', cd: 0, anim: 1, seat: -1, fromX: s.x, fromZ: s.z, zone: null, slot: -1,
     hold: !!s.hold, prog: 0, drift: !!s.drift, off: s.off || 0, urgent: s.urgent || 0, timer: s.urgent || 0, air: 0,
   }));
@@ -60,6 +61,8 @@ export function stepZones(sim) {
       zone.repaired = true; b.hull = Math.min(100, b.hull + CFG.REPAIR);
       sim.events.push({ type: 'repair' });
     }
+    const handled = sim.mode !== 'arcade' && sim.state === 'play' && onZone(sim, zone);      // le mode peut changer l'effet d'une zone
+    if (handled) break;
     if (zone.final && sim.state === 'play') { sim.state = 'finishing'; sim.finishT = 1.8; }
   }
 }

@@ -40,9 +40,10 @@ export function createMenus(save, handlers) {
     },
     setStorageWarning(v) { $('storageWarn').hidden = !v; },
     showEnd(r, info, rw, up, save) {
-      $('eTitle').textContent = r.sunk ? 'Bateau coulé' : r.success ? (r.stars === 3 ? 'Sauvetage parfait' : 'Mission réussie') : 'Objectif non atteint';
+      const mode = r.mode || 'arcade';
+      $('eTitle').textContent = mode === 'free' ? 'Exploration terminée' : mode === 'endless' ? `Secteur ${r.sector + 1} atteint` : r.failed ? r.reason : r.sunk ? 'Bateau coulé' : r.success ? (r.stars === 3 ? 'Sauvetage parfait' : 'Mission réussie') : 'Objectif non atteint';
       $('eStars').textContent = '★'.repeat(r.stars) + '☆'.repeat(3 - r.stars);
-      $('eSaved').textContent = `${r.saved} / ${r.total}`; $('eObj').textContent = `objectif ${r.objective}`;
+      $('eSaved').textContent = mode === 'endless' ? `${r.saved}` : `${r.saved} / ${r.total}`; $('eObj').textContent = r.objective > 0 ? `objectif ${r.objective}` : '';
       $('eTime').textContent = fmtTime(r.time); $('eHull').textContent = r.hull + ' %'; $('eScore').textContent = r.score;
       $('eInfo').textContent = info;
       const box = $('eRewards'); box.textContent = '';
