@@ -1,5 +1,5 @@
 // Constantes partagées par la simulation et le rendu.
-export const VERSION = '0.4.0';
+export const VERSION = '0.5.0';
 
 export const CFG = {
   CLASSIC_SEED: 94,     // parcours « classique », identique à chaque partie

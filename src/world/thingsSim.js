@@ -23,6 +23,8 @@ export function stepThings(sim, dt) {
   const sway = 1.5 - b.spec.stab;                          // sensibilité aux vagues, remous et rafales (1 pour le pneumatique)
   for (const th of sim.world.things) {
     const dx = b.x - th.x, dz = b.z - th.z, d = Math.hypot(dx, dz);
+    // Carnet : une mécanique est « découverte » quand le bateau s'en approche.
+    if (!sim.seen[th.type] && (d < 16 || (th.c && Math.hypot(b.x - th.c.x, b.z - th.c.z) < 16) || (th.z0 !== undefined && !th.c && b.z < th.z0 && b.z > th.z1) || (th.xs && Math.abs(b.z - th.z) < 16))) sim.seen[th.type] = 1;
     switch (th.type) {
       case 'gate': {
         const ph = (T + th.phase) % th.cycle;
@@ -108,7 +110,7 @@ export function stepThings(sim, dt) {
         if (b.air <= 0) {                                  // prise de face et à bonne vitesse, la vague se franchit
           const align = Math.max(0, Math.cos(b.h)) * Math.min(1, Math.max(0, b.vf) / 14), push = 11 * (1 - 0.75 * align) * sway;
           b.vz += push; b.lift = 1; for (const s of sim.chain) s.vz += 5;
-          if (push < 5) sim.stats.waves++;
+          sim.seen.wave = 1; if (push < 5) sim.stats.waves++;
           ev.push({ type: 'wave', clean: push < 5, x: b.x, z: b.z });
         }
       }

@@ -13,6 +13,7 @@ import { stepThings } from '../src/world/thingsSim.js';
 import { BOATS, BOAT_ORDER, UPGRADES, boatStats, statBars, upgradeCost } from '../src/boat/boats.js';
 import { COSMETICS } from '../src/boat/cosmetics.js';
 import { GRADES, gradeFor, computeRewards } from '../src/progress/economy.js';
+import { MEDALS, MEDAL_ORDER, SECONDARY, DISCOVERIES, PAR_TIME, evaluateRun, dateKey, weekKey, dailyCourse, makeDailyMissions, makeWeeklyObjectives, missionLabel, refreshChallenges, recordRun, medalCount, MEDAL_COINS, DAILY_COINS } from '../src/missions/challenges.js';
 import { defaultSave, migrate, loadout, buyBoat, selectBoat, buyUpgrade, chooseCosmetic, applyRewards, SAVE_VERSION } from '../src/save/profile.js';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { VERSION } from '../src/core/config.js';
@@ -314,7 +315,7 @@ test('garage : achats, grade requis, améliorations, cosmétiques', () => {
 
 test('sauvegarde : migration des versions 0.1 à 0.3 et résistance aux données abîmées', () => {
   const v2 = migrate({ settings: { quality: 'low', volume: 0.2 }, best: { classic: 1316, random: 900 }, runs: 7 });
-  assert.equal(v2.version, SAVE_VERSION); assert.equal(v2.best.canyon, 1316); assert.equal(v2.best.random, 900); assert.equal(v2.best.classic, undefined);
+  assert.equal(v2.version, SAVE_VERSION); assert.equal(SAVE_VERSION, 5); assert.deepEqual(v2.challenges.medals, { canyon: [], city: [], storm: [] }); assert.equal(v2.best.canyon, 1316); assert.equal(v2.best.random, 900); assert.equal(v2.best.classic, undefined);
   assert.equal(v2.settings.quality, 'low'); assert.equal(v2.settings.controls, 'joystick'); assert.equal(v2.runs, 7); assert.equal(v2.profile.boat, 'zodiac');
   const v3 = migrate({ best: { canyon: 10, city: 20, storm: 30 }, stars: { city: 2 } }); assert.equal(v3.stars.city, 2); assert.equal(v3.best.storm, 30); assert.equal(v3.profile.coins, 0);
   const bad = migrate({ profile: { coins: -50, xp: 'abc', boat: 'sous-marin', boats: { hover: { hull: 99, engine: -3 }, faux: {} }, cosmetics: { paint: 'pink' }, owned: { paint: ['inexistant'] } } });
@@ -330,5 +331,73 @@ test('certification : les trois niveaux sont terminés avec chacun des six batea
     console.log(`  ${id} / ${boat} : ${sim.state}, sauvés ${r.saved}/${r.total}, coque ${r.hull} %, ${sim.time.toFixed(0)} s, ${rw.coins} pièces, chocs ${sim.stats.hits}`);
     assert.equal(sim.state, 'done', `${id} / ${boat} : non terminé (${sim.state}, z=${sim.boat.z.toFixed(0)})`);
     assert.ok(r.saved >= 3, `${id} / ${boat} : seulement ${r.saved} sauvés`);
+  }
+});
+
+// ---------- v0.5 : médailles, missions, parcours du jour ----------
+const fake = (id, o = {}) => { const sim = createSim(LEVELS[id].seed, id); sim.state = 'done'; sim.saved = o.saved ?? 14; sim.time = o.time ?? 90; Object.assign(sim.stats, { towed: 5, ...o.stats }); sim.dogs = o.dogs || 0; return sim; };
+
+test('médailles et objectifs secondaires : conditions et attribution unique', () => {
+  assert.equal(MEDAL_ORDER.length, 5); for (const id of LEVEL_ORDER) { assert.equal(SECONDARY[id].length, 3); assert.ok(PAR_TIME[id] > 60); }
+  assert.equal(Object.keys(DISCOVERIES).length, 20);
+  let sim = fake('canyon'), ev = evaluateRun(sim, computeResult(sim), 'canyon');
+  assert.deepEqual(ev.medals.sort(), ['clean', 'rescue', 'secure', 'time']); assert.deepEqual(ev.secondary, [true, true, true]);
+  sim = fake('canyon', { saved: 9, time: 200, stats: { hits: 2, lost: 1 } }); ev = evaluateRun(sim, computeResult(sim), 'canyon');
+  assert.deepEqual(ev.medals, []); assert.deepEqual(ev.secondary, [true, false, false]);
+  sim = fake('storm', { stats: { gates: 6, waves: 3, jumps: 2 } }); assert.deepEqual(evaluateRun(sim, computeResult(sim), 'storm').secondary, [true, true, true]);
+  sim = fake('city', { dogs: 2 }); for (const s of sim.survivors) if (s.hold) s.state = 'saved'; assert.deepEqual(evaluateRun(sim, computeResult(sim), 'city').secondary, [true, true, true]);
+
+  const save = defaultSave(), now = new Date('2026-12-24T10:00:00Z'); sim = fake('canyon');
+  const a = recordRun(save, { mode: 'canyon', levelId: 'canyon', boat: 'zodiac', sim, r: computeResult(sim), now });
+  assert.deepEqual(a.newMedals.sort(), ['clean', 'rescue', 'secure', 'side', 'time']); assert.equal(medalCount(save), 5);
+  assert.equal(a.lines.filter(l => l.label.startsWith('Médaille')).reduce((n, l) => n + l.coins, 0), 5 * MEDAL_COINS); assert.equal(a.lines.filter(l => l.label.startsWith('Objectif :')).length, 3);
+  const sim2 = fake('canyon'), b = recordRun(save, { mode: 'canyon', levelId: 'canyon', boat: 'zodiac', sim: sim2, r: computeResult(sim2), now });
+  assert.equal(b.newMedals.length, 0); assert.ok(!b.lines.some(l => l.label.startsWith('Médaille') || l.label.startsWith('Objectif :')), 'une médaille ne se gagne qu\'une fois');
+  assert.equal(save.challenges.history.length, 2); assert.equal(save.challenges.records.canyon.zodiac, computeResult(sim).score);
+  const rnd = fake('canyon'), cR = recordRun(save, { mode: 'random', levelId: 'canyon', boat: 'zodiac', sim: rnd, r: computeResult(rnd), now });
+  assert.equal(cR.newMedals.length, 0);
+});
+
+test('parcours du jour et missions : déterministes, renouvelés, sans pénalité pour un jour manqué', () => {
+  assert.equal(dateKey(new Date('2026-12-24T23:30:00Z')), '2026-12-24'); assert.equal(weekKey(new Date('2026-12-24T12:00:00Z')), '2026-S52'); assert.equal(weekKey(new Date('2027-01-03T12:00:00Z')), '2026-S53'); assert.equal(weekKey(new Date('2027-01-04T12:00:00Z')), '2027-S01');
+  const d1 = dailyCourse('2026-12-24'); assert.deepEqual(d1, dailyCourse('2026-12-24')); assert.ok(LEVEL_ORDER.includes(d1.levelId) && d1.seed >= 1000);
+  const days = new Set(), lv = new Set(); for (let i = 1; i <= 28; i++) { const d = dailyCourse(`2027-02-${String(i).padStart(2, '0')}`); days.add(d.seed); lv.add(d.levelId); }
+  assert.ok(days.size >= 27 && lv.size === 3, 'les parcours du jour doivent varier');
+  const m = makeDailyMissions('2026-12-24'); assert.equal(m.length, 3); assert.deepEqual(m, makeDailyMissions('2026-12-24')); assert.equal(new Set(m.map(x => x.id)).size, 3);
+  for (const x of [...m, ...makeWeeklyObjectives('2026-S52')]) assert.ok(missionLabel(x) && x.n >= 1 && x.p === 0 && !x.done);
+  assert.equal(makeWeeklyObjectives('2026-S52').length, 2);
+
+  const save = defaultSave(); refreshChallenges(save, new Date('2026-12-24T08:00:00Z'));
+  save.challenges.missions.daily = [{ id: 'save', n: 15, p: 0, done: false }, { id: 'clean', n: 1, p: 0, done: false }, { id: 'daily', n: 1, p: 0, done: false }];
+  const day = dailyCourse('2026-12-24'), sim = createSim(day.seed, day.levelId); sim.state = 'done'; sim.saved = 10;
+  const out = recordRun(save, { mode: 'daily', levelId: day.levelId, boat: 'zodiac', sim, r: computeResult(sim), now: new Date('2026-12-24T09:00:00Z') });
+  assert.ok(out.lines.some(l => l.label === 'Parcours du jour terminé')); assert.equal(out.lines.filter(l => l.label.startsWith('Mission du jour')).length, 2);
+  assert.equal(save.challenges.missions.daily[0].p, 10); assert.ok(save.challenges.daily.done);
+  const sim2 = createSim(day.seed, day.levelId); sim2.state = 'done'; sim2.saved = 10;
+  const again = recordRun(save, { mode: 'daily', levelId: day.levelId, boat: 'zodiac', sim: sim2, r: computeResult(sim2), now: new Date('2026-12-24T09:30:00Z') });
+  assert.ok(!again.lines.some(l => l.label === 'Parcours du jour terminé')); assert.equal(again.lines.filter(l => l.label.startsWith('Mission du jour')).reduce((n, l) => n + l.coins, 0), DAILY_COINS);
+
+  save.profile.coins = 500; const medalsBefore = medalCount(save), hist = save.challenges.history.length;
+  refreshChallenges(save, new Date('2027-01-02T08:00:00Z'));                           // neuf jours d'absence
+  assert.equal(save.profile.coins, 500); assert.equal(medalCount(save), medalsBefore); assert.equal(save.challenges.history.length, hist);
+  assert.equal(save.challenges.missions.day, '2027-01-02'); assert.ok(save.challenges.missions.daily.every(x => x.p === 0)); assert.equal(save.challenges.daily.done, false);
+  assert.ok(!('streak' in save.challenges) && !('streak' in save.profile), 'aucune série de connexions');
+  for (let i = 0; i < 40; i++) { const s3 = fake('canyon'); recordRun(save, { mode: 'canyon', levelId: 'canyon', boat: 'zodiac', sim: s3, r: computeResult(s3), now: new Date('2027-01-02T09:00:00Z') }); }
+  assert.equal(save.challenges.history.length, 30);
+  assert.deepEqual(migrate(JSON.parse(JSON.stringify(save))), save, 'la sauvegarde v0.5 doit survivre à un aller-retour');
+  const broken = migrate({ challenges: { medals: { canyon: 'x', city: ['clean', 'clean', 3] }, history: 'non', seen: [1, 'gate'] } });
+  assert.deepEqual(broken.challenges.medals.canyon, []); assert.deepEqual(broken.challenges.medals.city, ['clean']); assert.deepEqual(broken.challenges.seen, ['gate']);
+});
+
+test('carnet et certification du parcours du jour', () => {
+  const sim = mk('city'); runBot(sim, stepSim);
+  for (const k of ['pillars', 'gate', 'whirl', 'spark', 'geyser', 'roof']) assert.ok(sim.seen[k], `ville : ${k} non découvert`);
+  const st = mk('storm'); runBot(st, stepSim);
+  for (const k of ['slalom', 'gust', 'bolt', 'ramp', 'shark', 'fog', 'wave', 'drift', 'urgent']) assert.ok(st.seen[k], `tempête : ${k} non découvert`);
+  for (const k of Object.keys({ ...sim.seen, ...st.seen })) assert.ok(DISCOVERIES[k], `${k} absent du carnet`);
+  for (const key of ['2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27', '2026-12-28', '2026-12-29']) {
+    const d = dailyCourse(key), s = createSim(d.seed, d.levelId); runBot(s, stepSim); const r = computeResult(s);
+    console.log(`  ${key} : ${d.levelId} n° ${d.seed}, ${s.state}, sauvés ${r.saved}/${r.total}, coque ${r.hull} %`);
+    assert.equal(s.state, 'done', `parcours du jour ${key} non terminé`); assert.ok(r.saved >= 5);
   }
 });

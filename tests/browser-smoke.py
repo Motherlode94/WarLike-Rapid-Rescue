@@ -99,7 +99,7 @@ async def main():
             assert res['state'] == 'end' and res['sim'] == 'done', f'{level} : la partie automatique ne se termine pas'
             assert await page.evaluate("__rr.sim.spec.id") == 'hover', 'le bateau choisi au garage doit être utilisé en jeu'
         await page.evaluate("__rr.override = null; __rr.timeScale = 1")
-        # pause, paramètres, niveau suivant
+        # pause, paramètres, niveau suivant (tempête -> canyon)
         await page.click('#next'); await page.wait_for_timeout(1500)
         await page.keyboard.down('ArrowUp'); await page.wait_for_timeout(2500); await page.keyboard.up('ArrowUp')
         assert await page.evaluate("__rr.sim.boat.vf > 3 && __rr.sim.level.id === 'canyon'"), 'clavier ou bouton « niveau suivant » inopérant'
@@ -112,9 +112,30 @@ async def main():
         await page.click('#closeSettings'); await page.click('#resume'); await page.wait_for_timeout(800)
         await page.screenshot(path=f'{OUT}/pc-medium.jpg', type='jpeg', quality=85)
 
+        # v0.5 : parcours du jour, missions, médailles, carnet, records
+        info = await page.evaluate("({ medals: Object.values(__rr.save.challenges.medals).flat().length, hist: __rr.save.challenges.history.length, seen: __rr.save.challenges.seen.length, daily: __rr.save.challenges.missions.daily.length })")
+        print('défis :', info); assert info['hist'] >= 3 and info['seen'] >= 12 and info['daily'] == 3, 'historique, carnet ou missions absents'
+        await page.evaluate("__rr.quit()"); await page.click('#openJournal'); await page.wait_for_timeout(300)
+        for tab in ('missions', 'medals', 'notebook', 'records'):
+            await page.click(f'#journalTabs [data-tab={tab}]'); await page.wait_for_timeout(200); await page.screenshot(path=f'{OUT}/journal-{tab}.jpg', type='jpeg', quality=85)
+            assert await page.evaluate("document.getElementById('journalBody').children.length") >= 3, f'onglet {tab} vide'
+        await page.click('#closeJournal'); await page.screenshot(path=f'{OUT}/pc-menu-v05.jpg', type='jpeg', quality=85)
+        await page.evaluate("""async () => { const { botInput } = await import('./tests/bot.mjs'); const mem = {}; __rr.override = s => botInput(s, mem); __rr.timeScale = 6; }""")
+        await page.click('.lvl[data-level=daily]')
+        for i in range(260):
+            await page.wait_for_timeout(1000)
+            if await page.evaluate("__rr.state") == 'end': break
+        await page.wait_for_timeout(2000)
+        d = await page.evaluate("({ state: __rr.state, sim: __rr.sim.state, done: __rr.save.challenges.daily.done, best: __rr.save.challenges.daily.best, lines: [...document.querySelectorAll('#eRewards span')].map(e => e.textContent) })")
+        print('parcours du jour :', d); await page.screenshot(path=f'{OUT}/pc-daily-end.jpg', type='jpeg', quality=85)
+        assert d['sim'] == 'done' and d['done'] and d['best'] > 0 and any('Parcours du jour' in l for l in d['lines']), 'parcours du jour non validé'
+        await page.evaluate("__rr.override = null; __rr.timeScale = 1; __rr.quit(); __rr.play('city')"); await page.wait_for_timeout(600)
+        await page.keyboard.press('Escape'); await page.wait_for_timeout(300)
+        assert await page.evaluate("document.getElementById('pauseSide').children.length") == 4, 'objectifs secondaires absents de la pause'
+        await page.screenshot(path=f'{OUT}/pc-pause-objectifs.jpg', type='jpeg', quality=85); await page.evaluate("__rr.quit()")
         # recharge : la progression doit survivre à un rechargement de la page
         await page.reload(); await page.wait_for_function('window.__rr && window.__rr.sim')
-        assert await page.evaluate("__rr.save.profile.boat === 'hover' && __rr.save.profile.boats.hover.hull === 1 && __rr.save.version === 4"), 'progression perdue au rechargement'
+        assert await page.evaluate("__rr.save.profile.boat === 'hover' && __rr.save.profile.boats.hover.hull === 1 && __rr.save.version === 5"), 'progression perdue au rechargement'
         # Mobile émulé : portrait puis paysage, commandes tactiles
         for name, vp in (('portrait', {'width': 412, 'height': 915}), ('paysage', {'width': 915, 'height': 412})):
             page = await session(b, url, name, errors, 'medium', viewport=vp, has_touch=True, is_mobile=True, device_scale_factor=2)

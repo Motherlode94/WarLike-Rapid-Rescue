@@ -1,0 +1,121 @@
+// Médailles, objectifs secondaires, parcours du jour, missions quotidiennes, objectifs
+// hebdomadaires, carnet de collection et historique. Fonctions pures.
+// Aucune série de connexions : manquer une journée ne fait rien perdre.
+import { makeRng } from '../core/rng.js';
+import { LEVELS, LEVEL_ORDER } from '../world/levels.js';
+
+export const PAR_TIME = { canyon: 110, city: 120, storm: 115 };
+export const MEDALS = {
+  rescue: { name: 'Sauvetage intégral', desc: 'Sauver les 14 naufragés' },
+  clean: { name: 'Sans collision', desc: 'Réussir la mission sans aucun choc' },
+  time: { name: 'Chronomètre', desc: 'Réussir la mission dans le temps imparti' },
+  secure: { name: 'Remorquage sûr', desc: 'Réussir sans perdre une seule bouée (3 remorqués au moins)' },
+  side: { name: 'Mission complète', desc: 'Remplir les trois objectifs secondaires' },
+};
+export const MEDAL_ORDER = ['rescue', 'clean', 'time', 'secure', 'side'];
+export const MEDAL_COINS = 60, SECONDARY_COINS = 30, DAILY_COINS = 60, WEEKLY_COINS = 200, DAILY_COURSE_COINS = 80;
+
+export const SECONDARY = {
+  canyon: [['Finir avec au moins 80 % de coque', c => !c.r.sunk && c.sim.state === 'done' && c.r.hull >= 80], ['Sauver au moins 12 personnes', c => c.r.saved >= 12], ['Arriver en moins de 2 minutes', c => c.sim.state === 'done' && c.r.time <= 120 && c.r.saved > 0]],
+  city: [['Sauver les deux chiens', c => c.r.dogs >= 2], ['Sauver les trois habitants des toits', c => c.roofs >= 3], ['Ne recevoir aucune décharge électrique', c => c.sim.state === 'done' && c.sim.stats.shocks === 0]],
+  storm: [['Valider les six portes de slalom', c => c.sim.stats.gates >= 6], ['Franchir trois vagues de face', c => c.sim.stats.waves >= 3], ['Réussir deux sauts', c => c.sim.stats.jumps >= 2]],
+};
+
+// Les vingt mécaniques du carnet, par type de « chose » rencontrée.
+export const DISCOVERIES = {
+  pillars: 'Piles de pont', roof: 'Naufragés sur les toits', gate: 'Écluses', whirl: 'Tourbillons', geyser: 'Conduites éclatées', spark: 'Câbles électriques',
+  car: 'Voitures à la dérive', repair: 'Trousses de réparation', turbo: 'Turbo', dog: 'Chiens à sauver', slalom: 'Portes de slalom', gust: 'Rafales', bolt: 'Foudre',
+  ramp: 'Tremplins et récifs', shark: 'Requins', fog: 'Bancs de brume', dinghy: 'Banc supplémentaire', drift: 'Radeaux à la dérive', urgent: 'Appels de détresse', wave: 'Vagues géantes',
+};
+
+export function evaluateRun(sim, r, levelId) {
+  const roofs = sim.survivors.filter(s => s.hold && s.state === 'saved').length, ctx = { sim, r, roofs };
+  const secondary = (SECONDARY[levelId] || []).map(([, test]) => !!test(ctx)), st = sim.stats;
+  const medals = [];
+  if (SECONDARY[levelId]) {
+    if (r.saved >= r.total) medals.push('rescue');
+    if (r.success && st.hits === 0) medals.push('clean');
+    if (r.success && r.time <= PAR_TIME[levelId]) medals.push('time');
+    if (r.success && st.lost === 0 && st.towed >= 3) medals.push('secure');
+  }
+  return { medals, secondary, roofs };
+}
+
+// ---------- Dates : jour et semaine en temps universel, identiques pour tous ----------
+export const dateKey = (d = new Date()) => d.toISOString().slice(0, 10);
+export function weekKey(d = new Date()) {
+  const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())), day = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - day);
+  const y = t.getUTCFullYear(), w = Math.ceil(((t - Date.UTC(y, 0, 1)) / 864e5 + 1) / 7);
+  return `${y}-S${String(w).padStart(2, '0')}`;
+}
+const hash = str => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+
+// Parcours du jour : même niveau et même graine pour tout le monde, à date donnée.
+export function dailyCourse(key = dateKey()) {
+  const h = hash('rapid-rescue:' + key);
+  return { key, levelId: LEVEL_ORDER[h % LEVEL_ORDER.length], seed: 1000 + (h >>> 3) % 90000 };
+}
+
+const DAILY_POOL = [
+  r => ({ id: 'save', n: [15, 20, 25][Math.floor(r() * 3)] }), r => ({ id: 'stars', n: 2 + Math.floor(r() * 2) }), () => ({ id: 'clean', n: 1 }),
+  () => ({ id: 'animal', n: 1 }), () => ({ id: 'daily', n: 1 }), r => ({ id: 'level', n: 1, level: LEVEL_ORDER[Math.floor(r() * 3)] }),
+  r => ({ id: 'tow', n: [6, 8, 10][Math.floor(r() * 3)] }), () => ({ id: 'medal', n: 1 }),
+];
+const WEEKLY_POOL = [() => ({ id: 'save', n: 100 }), () => ({ id: 'stars', n: 12 }), () => ({ id: 'medal', n: 3 }), () => ({ id: 'daily', n: 3 }), () => ({ id: 'tow', n: 40 })];
+function pick(pool, n, r) { const idx = pool.map((_, i) => i); const out = []; while (out.length < n) out.push(pool[idx.splice(Math.floor(r() * idx.length), 1)[0]](r)); return out.map(m => ({ ...m, p: 0, done: false })); }
+export const makeDailyMissions = key => pick(DAILY_POOL, 3, makeRng(hash('missions:' + key)));
+export const makeWeeklyObjectives = key => pick(WEEKLY_POOL, 2, makeRng(hash('semaine:' + key)));
+
+export function missionLabel(m) {
+  const n = m.n;
+  return { save: `Sauver ${n} personnes`, stars: `Gagner ${n} étoiles`, clean: 'Réussir une mission sans collision', animal: 'Sauver un animal',
+    daily: n > 1 ? `Terminer ${n} parcours du jour` : 'Terminer le parcours du jour', level: `Réussir « ${m.level ? LEVELS[m.level].name : ''} »`,
+    tow: `Remorquer ${n} personnes`, medal: n > 1 ? `Obtenir ${n} nouvelles médailles` : 'Obtenir une nouvelle médaille' }[m.id];
+}
+
+export function defaultChallenges() {
+  return { medals: { canyon: [], city: [], storm: [] }, secondary: { canyon: [false, false, false], city: [false, false, false], storm: [false, false, false] },
+           missions: { day: '', daily: [], week: '', weekly: [] }, daily: { key: '', best: 0, stars: 0, done: false }, history: [], records: {}, seen: [] };
+}
+
+// Renouvelle missions et objectifs quand le jour ou la semaine change. Rien n'est retiré au joueur.
+export function refreshChallenges(save, now = new Date()) {
+  const c = save.challenges, dk = dateKey(now), wk = weekKey(now);
+  if (c.missions.day !== dk) { c.missions.day = dk; c.missions.daily = makeDailyMissions(dk); }
+  if (c.missions.week !== wk) { c.missions.week = wk; c.missions.weekly = makeWeeklyObjectives(wk); }
+  if (c.daily.key !== dk) c.daily = { key: dk, best: 0, stars: 0, done: false };
+  return c;
+}
+
+// Enregistre une partie terminée : médailles, objectifs, missions, parcours du jour, carnet,
+// historique. Renvoie les lignes de récompense à ajouter à celles de la partie.
+export function recordRun(save, { mode, levelId, boat, sim, r, now = new Date() }) {
+  const c = refreshChallenges(save, now), lines = [], ev = evaluateRun(sim, r, levelId), fresh = [];
+  const finished = sim.state === 'done';
+  if (c.medals[levelId] && mode !== 'random') {
+    c.secondary[levelId] = c.secondary[levelId].map((had, i) => { if (!had && ev.secondary[i]) { lines.push({ label: `Objectif : ${SECONDARY[levelId][i][0]}`, coins: SECONDARY_COINS }); return true; } return had; });
+    if (c.secondary[levelId].every(Boolean)) ev.medals.push('side');
+    for (const m of ev.medals) if (!c.medals[levelId].includes(m)) { c.medals[levelId].push(m); fresh.push(m); lines.push({ label: `Médaille : ${MEDALS[m].name}`, coins: MEDAL_COINS }); }
+  }
+  if (mode === 'daily' && finished) {
+    if (!c.daily.done && r.saved > 0) { c.daily.done = true; lines.push({ label: 'Parcours du jour terminé', coins: DAILY_COURSE_COINS }); }
+    c.daily.best = Math.max(c.daily.best, r.score); c.daily.stars = Math.max(c.daily.stars, r.stars);
+  }
+  const gain = { save: r.saved, stars: r.sunk ? 0 : r.stars, clean: r.success && sim.stats.hits === 0 ? 1 : 0, animal: r.dogs, daily: mode === 'daily' && finished && r.saved > 0 ? 1 : 0,
+                 tow: sim.stats.towed, medal: fresh.length };
+  const advance = (list, coins, word) => { for (const m of list) {
+    if (m.done) continue;
+    m.p = Math.min(m.n, m.p + (m.id === 'level' ? (r.success && levelId === m.level ? 1 : 0) : gain[m.id] || 0));
+    if (m.p >= m.n) { m.done = true; lines.push({ label: `${word} : ${missionLabel(m)}`, coins }); }
+  } };
+  advance(c.missions.daily, DAILY_COINS, 'Mission du jour'); advance(c.missions.weekly, WEEKLY_COINS, 'Objectif de la semaine');
+  for (const k in sim.seen) if (!c.seen.includes(k)) c.seen.push(k);
+  const key = mode === 'daily' ? 'daily' : mode === 'random' ? 'random' : levelId;
+  c.records[key] = c.records[key] || {}; const isRecord = r.score > (c.records[key][boat] || 0); if (isRecord) c.records[key][boat] = r.score;
+  c.history.unshift({ d: now.toISOString().slice(0, 16), mode: key, level: levelId, boat, score: r.score, saved: r.saved, stars: r.stars, time: Math.round(r.time), sunk: r.sunk });
+  c.history.length = Math.min(c.history.length, 30);
+  return { lines, newMedals: fresh, secondary: ev.secondary, isBoatRecord: isRecord };
+}
+
+export function medalCount(save) { return LEVEL_ORDER.reduce((n, id) => n + save.challenges.medals[id].length, 0); }

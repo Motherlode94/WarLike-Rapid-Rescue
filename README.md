@@ -3,7 +3,7 @@
 Jeu de sauvetage nautique en 3D, autonome et Web-first : pilotez un bateau de secours dans un canyon, récupérez les naufragés (trois à bord, les suivants remorqués sur des bouées), évitez rochers, troncs et îlots, puis débarquez tout le monde dans les zones sûres.
 
 - **Jouer** : https://warlike-rapid-rescue.pages.dev/
-- **Version** : 0.4.0
+- **Version** : 0.5.0
 - **Plateformes** : Android, PC et tablette, à priorité égale (navigateur avec WebGL 2).
 - Indépendant de WarLike Engine. Aucun service payant, aucune étape de build.
 
@@ -45,6 +45,17 @@ Huit caractéristiques par bateau : vitesse, accélération, maniabilité, tenue
 **Améliorations**, par bateau : coque (3 niveaux), moteur (3), gouvernail (3), places (2), remorquage (3). Quand il n'y a plus de place à bord ni de bouée libre, il faut débarquer avant de reprendre quelqu'un.
 
 **Apparence**, commune à tous les bateaux : 8 peintures, 5 couleurs de coque, 5 autocollants, 4 équipements (pavillon, gyrophare bleu, projecteur, bouées de pont). Aucun effet sur le jeu.
+
+## Missions, médailles et défis
+
+L'écran **Missions** (depuis l'accueil) regroupe quatre onglets.
+
+- **Missions** : le parcours du jour, trois missions quotidiennes facultatives et deux objectifs hebdomadaires. Les missions changent à minuit en temps universel, les objectifs chaque lundi. Il n'y a aucune série de connexions : manquer un jour ne fait rien perdre.
+- **Médailles** : cinq par niveau (sauvetage intégral, sans collision, chronomètre, remorquage sûr, mission complète) et trois objectifs secondaires par niveau, rappelés dans l'écran de pause. Chaque médaille et chaque objectif rapporte des pièces une seule fois.
+- **Carnet** : les vingt mécaniques découvertes, les bateaux possédés, les grades atteints et les totaux.
+- **Records** : meilleur score par niveau et par bateau, et les trente dernières parties.
+
+Le **parcours du jour** est déterministe : à une date donnée, tout le monde joue le même niveau avec la même graine. Le niveau tourne entre les trois existants ; les obstacles et les naufragés changent chaque jour.
 
 ## Niveaux
 
@@ -93,12 +104,12 @@ npm run serve        # python3 -m http.server 8080, puis http://localhost:8080
 ## Tests
 
 ```
-npm test                                   # simulation : 21 tests, sans dépendance
+npm test                                   # simulation : 24 tests, sans dépendance
 python3 tests/browser-smoke.py             # navigateur : nécessite Playwright (Python) et Chrome
 ```
 
-- `tests/sim.test.mjs` vérifie le tracé, la génération, la physique du bateau, les collisions, le remorquage, le sauvetage, le score, le cache hors ligne, chacune des vingt mécaniques, les bateaux, l'économie, les achats et les migrations de sauvegarde, et fait terminer 8 parcours aléatoires et les trois niveaux avec chacun des six bateaux par un pilote automatique (`tests/bot.mjs`).
-- `tests/browser-smoke.py` joue les trois niveaux en entier dans Chrome, parcourt le garage (aperçu des six bateaux, achat, amélioration, cosmétiques, rechargement de la page), contrôle l'absence d'erreur console, la pause, les paramètres, les trois profils graphiques et les commandes tactiles en émulation portrait et paysage.
+- `tests/sim.test.mjs` vérifie le tracé, la génération, la physique du bateau, les collisions, le remorquage, le sauvetage, le score, le cache hors ligne, chacune des vingt mécaniques, les bateaux, l'économie, les achats, les migrations de sauvegarde, les médailles, les missions et le parcours du jour, et fait terminer 8 parcours aléatoires et les trois niveaux avec chacun des six bateaux par un pilote automatique (`tests/bot.mjs`).
+- `tests/browser-smoke.py` joue les trois niveaux en entier dans Chrome, parcourt le garage (aperçu des six bateaux, achat, amélioration, cosmétiques, rechargement de la page), l'écran Missions et le parcours du jour, contrôle l'absence d'erreur console, la pause, les paramètres, les trois profils graphiques et les commandes tactiles en émulation portrait et paysage.
 
 ## Architecture
 
@@ -117,9 +128,9 @@ La simulation est pure (aucun accès au DOM ni à Three.js) et séparée du rend
 | `src/rescue` | Naufragés : logique (`rescueSim.js`), personnages et animations (`survivorView.js`) |
 | `src/towing` | Bouées et cordes : dynamique (`towSim.js`), rendu (`towView.js`) |
 | `src/world` | Tracé, génération du parcours, niveaux et mécaniques (`levels.js`, `thingsSim.js`, `thingsView.js`), berges, obstacles, zones sûres |
-| `src/missions` | Objectif, score, étoiles, progression |
+| `src/missions` | Objectif, score, étoiles (`mission.js`) ; médailles, objectifs, parcours du jour, missions, carnet, historique (`challenges.js`) |
 | `src/input` | Clavier, tactile, manette |
-| `src/ui` | HUD, menus, garage |
+| `src/ui` | HUD, menus, garage, écran Missions |
 | `src/audio` | Moteur, eau, effets |
 | `src/save` | Profil, achats et migrations (`profile.js`, pur), accès au stockage (`save.js`) |
 | `tests` | Certification automatisée |
@@ -129,7 +140,7 @@ La simulation est pure (aucun accès au DOM ni à Three.js) et séparée du rend
 
 Cloudflare Pages sert la racine du dépôt telle quelle (branche `main`, aucune commande de build). `sw.js` met le jeu en cache pour l'installation PWA et le jeu hors ligne ; après tout ajout de fichier ou changement de `VERSION` (`src/core/config.js`), lancer `node tools/gen-sw.mjs` (un test le vérifie).
 
-## Limites connues (v0.4)
+## Limites connues (v0.5)
 
 - **Aucun test sur appareil Android physique.** Les commandes tactiles et les mises en page portrait et paysage ont été vérifiées en émulation dans Chrome uniquement.
 - **Fréquence d'images non mesurée sur appareils de référence.** Les tests tournent en rendu logiciel, ce qui ne dit rien des 30/60 images par seconde visées. La résolution dynamique et la baisse automatique de profil sont en place mais restent à calibrer sur du matériel réel.
@@ -142,6 +153,7 @@ Cloudflare Pages sert la racine du dépôt telle quelle (branche `main`, aucune 
 - **Équilibrage des niveaux 2 et 3** : réglé avec le pilote automatique, pas encore par des joueurs. Les voitures à la dérive peuvent traverser une épave fixe.
 - **Commandes tactiles** : trois modes, sans repositionnement ni redimensionnement des boutons.
 - **Équilibrage de l'économie et des bateaux** : prix, gains et caractéristiques sont une première proposition, validée seulement par le pilote automatique (une partie correcte rapporte environ 150 à 250 pièces).
+- **Parcours du jour et missions** : calculés sur l'horloge de l'appareil, donc contournables en changeant la date. Sans conséquence tant que tout est local.
 - **Mesures de performance** : images par seconde, mémoire et coût séparé de la simulation et du rendu ne sont pas encore instrumentés.
 - **Sauvegarde** : stockage local du navigateur ; dans un cadre isolé ou en navigation privée, le jeu fonctionne mais ne conserve rien.
 

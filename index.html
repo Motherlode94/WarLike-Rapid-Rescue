@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>WarLike — Rapid Rescue</title>
-<meta name="claude:search" content="WarLike Rapid Rescue, version 0.4 d'un jeu de sauvetage nautique en 3D. Le joueur pilote un bateau de secours dans un canyon, récupère des naufragés à bord ou sur des bouées remorquées, évite rochers, troncs et îlots, et les débarque dans les zones sûres. Jeu d'arcade casual en vue à la troisième personne, jouable au clavier, au tactile ou à la manette. Trois niveaux, six bateaux à débloquer et améliorer dans un garage, pièces et grades.">
+<meta name="claude:search" content="WarLike Rapid Rescue, version 0.5 d'un jeu de sauvetage nautique en 3D. Le joueur pilote un bateau de secours dans un canyon, récupère des naufragés à bord ou sur des bouées remorquées, évite rochers, troncs et îlots, et les débarque dans les zones sûres. Jeu d'arcade casual en vue à la troisième personne, jouable au clavier, au tactile ou à la manette. Trois niveaux, six bateaux à débloquer et améliorer dans un garage, pièces et grades, médailles, parcours du jour et missions quotidiennes.">
 <meta name="theme-color" content="#0d1b24">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -117,10 +117,23 @@ button{font:inherit;color:inherit;cursor:pointer}
 .coin{width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffe9a0,#f5b301);border:2px solid #b97f00;display:inline-block}
 .sep{width:1px;height:16px;background:var(--line);margin:0 4px}
 .xpbar{width:90px;height:7px;border-radius:4px;background:rgba(255,255,255,.16);overflow:hidden}.xpbar div{height:100%;background:var(--safe);width:0}
-.btns.row2{flex-direction:row}.btns.row2 .go{flex:1}
+.btns.row2{flex-direction:row;flex-wrap:wrap}.btns.row2 .go{flex:1 1 30%;min-width:0;padding:11px 8px;font-size:15px}
 .rewards{text-align:left;font-size:13px;margin:8px 0;background:rgba(255,255,255,.05);border-radius:10px;padding:8px 12px}
 .rewards div{display:flex;justify-content:space-between;gap:10px;padding:1px 0;color:var(--muted)}.rewards b{color:var(--text);font-variant-numeric:tabular-nums}
 .rewards .tot{border-top:1px solid var(--line);margin-top:4px;padding-top:5px;color:var(--text);font-weight:700}.rewards .tot b{color:#f5b301}.rewards .xp{color:var(--safe);font-weight:600}
+.lvl.wide{grid-column:1/-1;min-height:0}.lvl.wide .lvlNum{background:var(--safe)}
+.wideCard{max-width:600px}
+.task{background:rgba(255,255,255,.05);border-radius:10px;padding:8px 12px;margin:5px 0}
+.taskTop{display:flex;justify-content:space-between;gap:10px}.taskTop b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.taskBar{height:6px;border-radius:3px;background:rgba(255,255,255,.14);overflow:hidden;margin:6px 0 4px}.taskBar div{height:100%;background:var(--accent)}
+.task small{color:var(--muted);font-size:12px}.task.done .taskBar div{background:var(--safe)}.task.done b,.task.done small{color:var(--safe)}
+.medals{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-bottom:6px}
+.medal{border:1px solid var(--line);border-radius:10px;padding:7px 9px;display:grid;grid-template-columns:auto 1fr;gap:0 7px;opacity:.6}
+.medal i{font-style:normal;font-size:22px;grid-row:span 2;color:var(--muted)}.medal b{font-size:13px}.medal small{grid-column:2;font-size:11px;color:var(--muted);line-height:1.25}
+.medal.on{opacity:1;border-color:#f5b301}.medal.on i{color:#f5b301}
+.side{font-size:13px;color:var(--muted);padding:2px 0}.side.on{color:var(--safe)}
+.chips{display:flex;flex-wrap:wrap;gap:5px}.chips span{font-size:12px;padding:4px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}.chips span.on{color:var(--text);border-color:var(--safe);background:rgba(61,220,132,.1)}
+.rec{display:grid;grid-template-columns:118px 1fr;gap:8px;font-size:13px;padding:5px 0;border-bottom:1px solid var(--line)}.rec span{color:var(--muted)}
 .levels{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}
 .lvl{position:relative;text-align:left;border:2px solid var(--line);background:rgba(255,255,255,.04);border-radius:14px;padding:10px 12px 10px 46px;min-height:86px}
 .lvl:hover,.lvl:focus-visible{border-color:var(--accent);background:rgba(255,122,26,.12)}
@@ -147,7 +160,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   <div class="card">
     <div class="brand">WarLike Gaming</div>
     <h1>Rapid Rescue</h1>
-    <div class="ver">Version 0.4 — choisissez un niveau</div>
+    <div class="ver">Version 0.5 — choisissez un niveau</div>
     <div class="walletBar"><span class="coin"></span><b id="mCoins">0</b><span class="sep"></span><b id="mGrade">Mousse</b><div class="xpbar"><div id="mXp"></div></div></div>
     <p>Récupérez les naufragés, déposez-les au poste de secours ou à l'arrivée. Trois places à bord, les suivants sont remorqués sur des bouées.</p>
     <div class="levels" id="levels">
@@ -155,8 +168,10 @@ button{font:inherit;color:inherit;cursor:pointer}
       <button class="lvl" data-level="city"><span class="lvlNum">2</span><b>Ville inondée</b><small>Toits, écluses, tourbillons, câbles tombés</small><span class="lvlBest"></span></button>
       <button class="lvl" data-level="storm"><span class="lvlNum">3</span><b>Archipel en tempête</b><small>Vagues, foudre, requins, tremplins</small><span class="lvlBest"></span></button>
       <button class="lvl rnd" data-level="random"><span class="lvlNum">?</span><b>Parcours aléatoire</b><small>Un canyon différent à chaque partie</small><span class="lvlBest"></span></button>
+      <button class="lvl wide" data-level="daily"><span class="lvlNum">J</span><b>Parcours du jour</b><small></small><span class="lvlBest"></span></button>
     </div>
-    <div class="btns row2"><button class="go" id="openGarage">Garage</button><button class="go alt" id="openSettings">Paramètres</button></div>
+    <div class="btns row2"><button class="go" id="openGarage">Garage</button><button class="go alt" id="openJournal">Missions</button><button class="go alt" id="openSettings">Paramètres</button></div>
+
     <div class="keys">
       <b>Z Q S D / flèches</b><span>gaz, frein, direction</span>
       <b>Échap / P</b><span>pause</span>
@@ -169,6 +184,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   <div class="card">
     <div class="brand">Rapid Rescue</div>
     <h2>Pause</h2>
+    <div id="pauseSide" class="set"></div>
     <div class="btns">
       <button class="go" id="resume">Reprendre</button>
       <button class="go alt" id="restart">Recommencer</button>
@@ -192,6 +208,15 @@ button{font:inherit;color:inherit;cursor:pointer}
       <input type="range" id="vol" min="0" max="100" step="5">
     </div>
     <div class="btns"><button class="go" id="closeSettings">Fermer</button></div>
+  </div>
+</div>
+<div class="ov" id="journal" hidden>
+  <div class="card wideCard">
+    <div class="brand">Rapid Rescue</div>
+    <h2>Missions</h2>
+    <div class="seg" id="journalTabs"><button data-tab="missions" class="on">Missions</button><button data-tab="medals">Médailles</button><button data-tab="notebook">Carnet</button><button data-tab="records">Records</button></div>
+    <div id="journalBody" class="set"></div>
+    <div class="btns"><button class="go" id="closeJournal">Fermer</button></div>
   </div>
 </div>
 <div class="ov" id="end" hidden>

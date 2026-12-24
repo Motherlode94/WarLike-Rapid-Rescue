@@ -23,6 +23,8 @@ import { loadSave, storeSave } from '../save/save.js';
 import { loadout, applyRewards } from '../save/profile.js';
 import { computeRewards, gradeFor } from '../progress/economy.js';
 import { createGarage, renderWallet } from '../ui/garage.js';
+import { createJournal, renderSecondary } from '../ui/journal.js';
+import { recordRun, refreshChallenges, dailyCourse, medalCount } from '../missions/challenges.js';
 import { createHud } from '../ui/hud.js';
 import { createMenus } from '../ui/menus.js';
 
@@ -35,7 +37,7 @@ export function startGame() {
 
   let state = 'menu', mode = 'canyon', seed = CFG.CLASSIC_SEED, sim = null, t = 0, autoQuality = defaultQuality();
   let worldKey = null, canyon = null, props = null, zones = null, survivors = null, things = null, fogK = 0;
-  const levelId = () => (mode === 'random' ? 'canyon' : mode);
+  const levelId = () => (mode === 'random' ? 'canyon' : mode === 'daily' ? dailyCourse().levelId : mode);
 
   const input = createInput(() => { if (state === 'play') pause(); else if (state === 'pause') resume(); });
   const persist = () => menus.setStorageWarning(!storeSave(save));
@@ -72,7 +74,7 @@ export function startGame() {
 
   function play(newMode) {
     audio.unlock(); mode = newMode;
-    seed = mode === 'random' ? 1 + Math.floor(Math.random() * 99998) : LEVELS[mode].seed;
+    seed = mode === 'random' ? 1 + Math.floor(Math.random() * 99998) : mode === 'daily' ? dailyCourse().seed : LEVELS[mode].seed;
     if (seed === CFG.CLASSIC_SEED && mode === 'random') seed++;
     begin();
   }
@@ -81,9 +83,9 @@ export function startGame() {
     menus.hide(); hud.show(true); input.setMode(save.settings.controls); input.show(true);
     hud.toast(mode === 'city' ? 'Arrêtez-vous près des toits pour embarquer les habitants' : mode === 'storm' ? 'Prenez les vagues de face et visez les tremplins' : `Sauvez au moins ${OBJECTIVE} naufragés et rejoignez l'arrivée`);
   }
-  function pause() { state = 'pause'; input.show(false); menus.show('pause'); }
+  function pause() { state = 'pause'; input.show(false); renderSecondary(save, sim.level.id, mode); menus.show('pause'); }
   function resume() { state = 'play'; menus.hide(); input.setMode(save.settings.controls); input.show(true); last = performance.now(); }
-  function quit() { state = 'menu'; hud.show(false); input.show(false); menus.setBest(save); renderWallet(save, 'mCoins', 'mGrade', 'mXp'); menus.show('menu'); }
+  function quit() { state = 'menu'; hud.show(false); input.show(false); refreshChallenges(save); menus.setBest(save); renderWallet(save, 'mCoins', 'mGrade', 'mXp'); menus.show('menu'); }
 
   // Garage : la caméra tourne autour du bateau, décalée pour laisser la place au panneau.
   let garAngle = 0.6, garDrag = null;
@@ -98,20 +100,24 @@ export function startGame() {
     quit();
   }
   document.getElementById('openGarage').addEventListener('click', openGarage);
+  const journal = createJournal(save);
+  document.getElementById('openJournal').addEventListener('click', () => { journal.open('missions'); menus.show('journal'); });
+  document.getElementById('closeJournal').addEventListener('click', () => menus.show('menu'));
   const dragEl = document.getElementById('garDrag');
   dragEl.addEventListener('pointerdown', e => { garDrag = e.clientX; try { dragEl.setPointerCapture(e.pointerId); } catch (_) {} });
   dragEl.addEventListener('pointermove', e => { if (garDrag !== null) { garAngle -= (e.clientX - garDrag) * 0.012; garDrag = e.clientX; } });
   for (const ev of ['pointerup', 'pointercancel']) dragEl.addEventListener(ev, () => { garDrag = null; });
   function finish() {
     state = 'end'; input.show(false);
-    const r = computeResult(sim), key = mode, record = r.score > (save.best[key] || 0);
-    if (record) save.best[key] = r.score;
-    save.stars[key] = Math.max(save.stars[key] || 0, r.stars);
-    const rw = computeRewards(r, sim), up = applyRewards(save, rw, r);
+    const r = computeResult(sim), key = mode, daily = mode === 'daily', record = daily ? r.score > save.challenges.daily.best : r.score > (save.best[key] || 0);
+    if (!daily) { if (record) save.best[key] = r.score; save.stars[key] = Math.max(save.stars[key] || 0, r.stars); }
+    const rw = computeRewards(r, sim), ch = recordRun(save, { mode, levelId: sim.level.id, boat: save.profile.boat, sim, r });
+    for (const l of ch.lines) { rw.lines.push(l); rw.coins += l.coins; }
+    const up = applyRewards(save, rw, r);
     save.runs++; persist();
     audio.sfx(r.sunk ? 'sunk' : r.success ? 'win' : 'unload');
-    const label = (mode === 'random' ? `Parcours n° ${seed}` : `${sim.level.num} · ${sim.level.name}`) + (r.bonus ? ` — bonus ${r.bonus}` : '');
-    setTimeout(() => { if (state === 'end') menus.showEnd(r, `${label}${record && r.score > 0 ? ' — nouveau record !' : save.best[key] ? ' — record : ' + save.best[key] : ''}`, rw, up, save); }, r.sunk ? 1400 : 300);
+    const label = (mode === 'random' ? `Parcours n° ${seed}` : daily ? `Parcours du jour : ${sim.level.name}` : `${sim.level.num} · ${sim.level.name}`) + (r.bonus ? ` — bonus ${r.bonus}` : '');
+    setTimeout(() => { if (state === 'end') menus.showEnd(r, `${label}${record && r.score > 0 ? ' — nouveau record !' : !daily && save.best[key] ? ' — record : ' + save.best[key] : ''}`, rw, up, save); }, r.sunk ? 1400 : 300);
   }
 
   const menus = createMenus(save, {
@@ -149,7 +155,7 @@ export function startGame() {
   }
 
   // Les tests peuvent remplacer l'entrée du joueur : window.__rr.override = { thr, steer } ou une fonction (sim) => entrée.
-  const hook = window.__rr = { VERSION, stage, save, override: null, timeScale: 1, get sim() { return sim; }, get state() { return state; }, play, quit, pause, resume, openGarage, closeGarage, garage };
+  const hook = window.__rr = { VERSION, stage, save, override: null, timeScale: 1, get sim() { return sim; }, get state() { return state; }, play, quit, pause, resume, openGarage, closeGarage, garage, journal };
 
   let last = performance.now();
   function frame(now) {
@@ -190,7 +196,7 @@ export function startGame() {
   document.getElementById('pauseBtn').addEventListener('click', () => { if (state === 'play') pause(); });
   audio.setVolume(save.settings.volume);
   applyQuality(); buildWorld(false);
-  menus.setBest(save); renderWallet(save, 'mCoins', 'mGrade', 'mXp'); menus.show('menu');
+  refreshChallenges(save); menus.setBest(save); renderWallet(save, 'mCoins', 'mGrade', 'mXp'); menus.show('menu');
   document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') pause(); });
   requestAnimationFrame(frame);
 }

@@ -36,7 +36,17 @@ Un seul fichier HTML : bateau pilotable, canyon, naufragés, bouées remorquées
 | Certification | Trois niveaux × six bateaux terminés par le pilote automatique ; garage et persistance testés dans Chrome | Fait en émulation. **Appareils physiques : à faire** |
 | RR.21 Comptes et classements | Étude d'architecture dans `docs/ONLINE-ARCHITECTURE.md` | Étude seule, rien de créé |
 
-## À valider avant de considérer les versions 0.2 à 0.4 comme certifiées
+## v0.5 — missions, médailles et défis (publié)
+
+| Lot | Contenu | État |
+| --- | --- | --- |
+| RR.13 Médailles | Cinq médailles par niveau, dont sans collision, chronomètre et sauvetage intégral | Fait |
+| RR.13 Objectifs secondaires | Trois par niveau, rappelés en pause, médaille quand les trois sont remplis | Fait |
+| RR.13 Parcours du jour | Niveau et graine déterminés par la date, identiques pour tous | Fait |
+| RR.13 Missions quotidiennes et hebdomadaires | Trois missions par jour, deux objectifs par semaine, sans série ni pénalité | Fait |
+| RR.13 Carnet et records | Vingt découvertes, bateaux, grades, totaux ; meilleur score par niveau et bateau, trente dernières parties | Fait |
+
+## À valider avant de considérer les versions 0.2 à 0.5 comme certifiées
 
 1. Essai sur au moins deux téléphones Android réels (un milieu de gamme, un entrée de gamme) : commandes, lisibilité, 30 images par seconde minimum.
 2. Installation PWA et lancement hors ligne sur Android.
@@ -47,7 +57,6 @@ Un seul fichier HTML : bateau pilotable, canyon, naufragés, bouées remorquées
 
 | Version | Lot | Contenu |
 | --- | --- | --- |
-| 0.5 | RR.13 Missions et rejouabilité | Médailles par niveau, objectifs secondaires, défis sans collision et chronométrés, sauvetage intégral, parcours du jour déterministe, trois missions quotidiennes facultatives, objectifs hebdomadaires, carnet de collection, historique des records. Aucune pénalité pour un jour manqué |
 | 0.6 | RR.20 Replays et partage | Pas de temps fixe, enregistrement des commandes, rejeu déterministe, fantôme du meilleur passage, codes de parcours, carte de résultat exportable. Sans serveur |
 | 0.6 | Certification | Mesure des images par seconde, de la mémoire, et du coût séparé simulation / rendu ; écran de diagnostic |
 | 0.7 | RR.18 Modes de jeu | Contre-la-montre, survie, sauvetage intégral, parcours infini, puis exploration libre, missions d'urgence, campagne |

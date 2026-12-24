@@ -15,7 +15,7 @@ export function createSim(seed = CFG.CLASSIC_SEED, levelId = 'canyon', loadout =
   const level = LEVELS[levelId] || LEVELS.canyon, spec = boatStats(loadout && loadout.boat, loadout && loadout.upgrades);
   const track = makeTrack(seed, level.track || null), world = generateWorld(track, seed, level);
   return {
-    seed, level, spec, track, world, fullCd: 0, stats: { hits: 0, bumps: 0, lost: 0, towed: 0, gates: 0, waves: 0, jumps: 0 }, time: 0, state: 'play', finishT: 0, saved: 0, events: [],
+    seed, level, spec, track, world, fullCd: 0, stats: { hits: 0, bumps: 0, lost: 0, towed: 0, gates: 0, waves: 0, jumps: 0, shocks: 0 }, seen: {}, time: 0, state: 'play', finishT: 0, saved: 0, events: [],
     colliders: world.circles.concat(world.dyn), bonus: 0, combo: 0, dogs: 0, waves: [], waveT: 6,
     boat: makeBoat(track, spec), survivors: makeSurvivors(world), chain: [], seats: new Array(spec.seats).fill(null),
   };
@@ -40,7 +40,7 @@ export function stepSim(sim, input, dt) {
   const fx = -Math.sin(b.h), fz = -Math.cos(b.h);
   stepTow(sim.chain, { x: b.x - fx * sim.spec.stern, z: b.z - fz * sim.spec.stern }, sim.track, sim.colliders, dt, sim.events);
   stepZones(sim);
-  for (const e of sim.events) { if (e.type === 'hit') sim.stats.hits++; else if (e.type === 'bump') sim.stats.bumps++; else if (e.type === 'lost') sim.stats.lost++; else if (e.type === 'shock' || (e.type === 'bolt' && e.hit)) sim.stats.hits++; }
+  for (const e of sim.events) { if (e.type === 'hit') sim.stats.hits++; else if (e.type === 'bump') sim.stats.bumps++; else if (e.type === 'lost') sim.stats.lost++; else if (e.type === 'shock' || (e.type === 'bolt' && e.hit)) { sim.stats.hits++; if (e.type === 'shock') sim.stats.shocks++; } }
 
   if (sim.state === 'finishing') {
     sim.finishT -= dt;

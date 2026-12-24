@@ -15,6 +15,7 @@ export function stepPickup(sim, dt) {
     if (s.anim < 1) s.anim = Math.min(1, s.anim + dt / 0.55);
     if (s.state !== 'water') continue;
     const dist = Math.hypot(s.x - b.x, s.z - b.z);
+    if (dist < 16) { if (s.drift) sim.seen.drift = 1; if (s.urgent) sim.seen.urgent = 1; }
     if (s.drift && s.z > -sim.track.L + 40) {              // radeau emporté par le courant
       s.z -= sim.track.current(s.z) * 0.7 * dt; s.x = sim.track.cx(s.z) + s.off;
     }

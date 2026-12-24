@@ -3,8 +3,9 @@
 import { BOATS, UPGRADES, NO_UPGRADES, upgradeCost } from '../boat/boats.js';
 import { COSMETICS, DEFAULT_COSMETICS } from '../boat/cosmetics.js';
 import { gradeFor } from '../progress/economy.js';
+import { defaultChallenges } from '../missions/challenges.js';
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 export function defaultSave() {
   return {
@@ -16,6 +17,7 @@ export function defaultSave() {
       cosmetics: { ...DEFAULT_COSMETICS }, owned: { paint: ['orange'], hull: ['navy'], sticker: ['none'], gear: ['none'] },
       totals: { saved: 0, animals: 0, coins: 0 },
     },
+    challenges: defaultChallenges(),
   };
 }
 
@@ -40,6 +42,16 @@ export function migrate(raw) {
       const cur = p.cosmetics && p.cosmetics[slot]; if (owned.has(cur)) q.cosmetics[slot] = cur;
     }
     Object.assign(q.totals, p.totals);
+  }
+  const ch = raw.challenges;                                                          // v0.5
+  if (ch && typeof ch === 'object') {
+    const c = s.challenges;
+    for (const id in c.medals) { if (Array.isArray(ch.medals && ch.medals[id])) c.medals[id] = [...new Set(ch.medals[id].filter(m => typeof m === 'string'))]; if (Array.isArray(ch.secondary && ch.secondary[id])) c.secondary[id] = [0, 1, 2].map(i => !!ch.secondary[id][i]); }
+    if (ch.missions && Array.isArray(ch.missions.daily) && Array.isArray(ch.missions.weekly)) c.missions = ch.missions;
+    if (ch.daily && typeof ch.daily.key === 'string') c.daily = { key: ch.daily.key, best: ch.daily.best | 0, stars: ch.daily.stars | 0, done: !!ch.daily.done };
+    if (Array.isArray(ch.history)) c.history = ch.history.slice(0, 30);
+    if (ch.records && typeof ch.records === 'object') c.records = ch.records;
+    if (Array.isArray(ch.seen)) c.seen = ch.seen.filter(k => typeof k === 'string');
   }
   return s;
 }

@@ -1,7 +1,9 @@
 // Menus : accueil, pause, paramètres, fin de partie.
 import { fmtTime } from './hud.js';
 const $ = id => document.getElementById(id);
-const SCREENS = ['menu', 'pause', 'settings', 'end'];
+import { LEVELS } from '../world/levels.js';
+import { dailyCourse } from '../missions/challenges.js';
+const SCREENS = ['menu', 'pause', 'settings', 'end', 'journal'];
 
 export function createMenus(save, handlers) {
   let back = 'menu';
@@ -26,7 +28,16 @@ export function createMenus(save, handlers) {
   return {
     show, hide() { show(null); },
     // Sélecteur de niveaux : étoiles et record de chaque niveau
-    setBest(sv) { document.querySelectorAll('.lvl').forEach(b => { const k = b.dataset.level, st = sv.stars[k] || 0; b.querySelector('.lvlBest').textContent = sv.best[k] ? `${'★'.repeat(st)}${'☆'.repeat(3 - st)}  ${sv.best[k]} pts` : 'Pas encore joué'; }); },
+    setBest(sv) {
+      const c = sv.challenges, d = dailyCourse();
+      document.querySelectorAll('.lvl').forEach(b => {
+        const k = b.dataset.level, out = b.querySelector('.lvlBest');
+        if (k === 'daily') { b.querySelector('small').textContent = `${LEVELS[d.levelId].name} — parcours n° ${d.seed}, le même pour tous`; out.textContent = c.daily.key === d.key && c.daily.best ? `${'★'.repeat(c.daily.stars)}${'☆'.repeat(3 - c.daily.stars)}  ${c.daily.best} pts aujourd'hui` : "Pas encore joué aujourd'hui"; return; }
+        const st = sv.stars[k] || 0, med = c.medals[k] ? ` · ${c.medals[k].length}/5 médailles` : '';
+        out.textContent = sv.best[k] ? `${'★'.repeat(st)}${'☆'.repeat(3 - st)}  ${sv.best[k]} pts${med}` : 'Pas encore joué';
+      });
+      const left = c.missions.daily.filter(m => !m.done).length; $('openJournal').textContent = left ? `Missions (${left})` : 'Missions';
+    },
     setStorageWarning(v) { $('storageWarn').hidden = !v; },
     showEnd(r, info, rw, up, save) {
       $('eTitle').textContent = r.sunk ? 'Bateau coulé' : r.success ? (r.stars === 3 ? 'Sauvetage parfait' : 'Mission réussie') : 'Objectif non atteint';
