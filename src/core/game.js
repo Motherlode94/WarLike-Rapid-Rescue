@@ -198,5 +198,9 @@ export function startGame() {
   applyQuality(); buildWorld(false);
   refreshChallenges(save); menus.setBest(save); renderWallet(save, 'mCoins', 'mGrade', 'mXp'); menus.show('menu');
   document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') pause(); });
+  // Perte du contexte graphique (pilote, mise en veille, trop d'onglets 3D) : on met en pause et on propose de recharger.
+  const cv = stage.renderer.domElement;
+  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); if (state === 'play') pause(); const f = document.getElementById('fatal'); f.hidden = false; f.textContent = "L'affichage 3D a été interrompu par le navigateur. Rechargez la page pour reprendre ; votre progression est conservée."; });
+  cv.addEventListener('webglcontextrestored', () => location.reload());
   requestAnimationFrame(frame);
 }

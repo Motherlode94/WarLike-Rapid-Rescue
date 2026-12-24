@@ -4,8 +4,30 @@ import * as THREE from '../three.js';
 import { QUALITY, QUALITY_ORDER } from './quality.js';
 import { createSky, PALETTES } from './sky.js';
 
+// Crée le moteur de rendu en essayant des réglages de moins en moins exigeants : certains
+// appareils refusent le contexte « haute performance » ou l'anticrénelage.
+function createRenderer(canvas) {
+  const tries = [
+    { antialias: true, powerPreference: 'high-performance' },
+    { antialias: true },
+    { antialias: false, powerPreference: 'default' },
+    { antialias: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: false, stencil: false },
+  ];
+  let last = null;
+  for (const opts of tries) {
+    try { const r = new THREE.WebGLRenderer({ canvas, ...opts }); r.userData = { options: opts }; return r; } catch (e) { last = e; }
+  }
+  throw last || new Error('WebGL indisponible');
+}
+
+// Ce que le navigateur accepte, indépendamment du jeu (affiché en cas d'échec).
+export function webglSupport() {
+  const probe = type => { try { const c = document.createElement('canvas'), gl = c.getContext(type); if (!gl) return false; const lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext(); return true; } catch (_) { return false; } };
+  return { webgl2: probe('webgl2'), webgl1: probe('webgl') };
+}
+
 export function createStage(canvas) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  const renderer = createRenderer(canvas);
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(0xcfe6f3, 110, 420);
