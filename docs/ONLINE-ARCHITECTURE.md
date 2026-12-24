@@ -1,6 +1,6 @@
 # RR.21 — Comptes et classements : étude d'architecture
 
-**Statut : étude uniquement.** Rien n'est créé : aucun Worker, aucune base, aucun service. Ce document sert à décider plus tard, à budget supplémentaire nul.
+**Statut : étude uniquement.** Rien n'est créé : aucun Worker, aucun Durable Object, aucune base D1, aucun service. Ce document sert à décider plus tard, à budget supplémentaire nul.
 
 ## Principe directeur : deux progressions séparées
 
@@ -24,12 +24,12 @@ La simulation (`src/core/sim.js`) est pure et déterministe : même graine, mêm
 
 Le serveur rejoue la partie avec le même module et calcule lui-même le score. Un score falsifié est impossible à soumettre sans produire une vraie suite de commandes qui y mène.
 
-Conditions préalables côté jeu (lot RR.20) :
+Conditions préalables côté jeu, état en v0.6 :
 
-1. **Pas de temps fixe.** Aujourd'hui le pas suit la fréquence d'affichage, donc deux appareils ne produisent pas la même partie. Il faut un pas fixe (par exemple 1/60 s) avec accumulateur.
-2. **Aucun hasard hors graine** dans la simulation (c'est déjà le cas ; `Math.random` ne sert qu'au rendu).
-3. **Flottants** : les opérations de base sont identiques entre moteurs JavaScript, mais `Math.sin`, `Math.exp` et consorts peuvent différer d'un moteur à l'autre. À vérifier par des rejeux croisés navigateur / serveur ; en cas d'écart, tolérance sur le score ou tables de fonctions maison.
-4. **Coût du rejeu.** Une partie de deux minutes représente environ 7 000 pas. Le plan gratuit de Workers limite le temps processeur par requête (voir limites) : il faudra mesurer, et au besoin découper le rejeu en plusieurs appels ou ne rejouer que les scores qui entrent dans le haut du classement.
+1. **Pas de temps fixe** : fait (60 Hz, `src/core/clock.js`).
+2. **Aucun hasard hors graine** dans la simulation : fait, et vérifié par un test qui lit le code source des modules de simulation.
+3. **Flottants** : les opérations de base sont identiques entre moteurs JavaScript, mais `Math.sin`, `Math.exp` et consorts peuvent différer. Vérifié sous V8 seulement ; les rejeux croisés entre navigateurs restent à faire.
+4. **Coût du rejeu** : mesuré ci-dessous.
 
 Ce que le rejeu ne bloque pas : un robot qui joue parfaitement. Parades possibles, par ordre de coût : classements séparés par catégorie de bateau, plafonds de plausibilité, signalement, puis revue manuelle des premiers rangs.
 
@@ -62,6 +62,54 @@ Conséquences : la limite de 10 ms rend le rejeu complet d'une partie incertain 
 
 Sources : [limites des Durable Objects](https://developers.cloudflare.com/durable-objects/platform/limits/), [tarifs des Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/), [Durable Objects sur le plan gratuit](https://developers.cloudflare.com/changelog/post/2025-04-07-durable-objects-free-tier/), [limites de Workers](https://developers.cloudflare.com/workers/platform/limits/).
 
+## Mesures locales du rejeu autoritaire (v0.6)
+
+Depuis la v0.6, les prérequis côté jeu sont en place : pas fixe à 60 Hz, commandes quantifiées et enregistrées, en-tête complet, empreinte d'état, version des règles (`SIM_VERSION`). Le « serveur » n'aurait qu'à exécuter `validateReplay` puis `playReplay` et comparer l'empreinte et le score ; c'est exactement ce que mesure `node tools/bench-replay.mjs`.
+
+**Ce qui est mesuré** : du temps processeur (`process.cpuUsage`), sous Node v22.24.0 sur un Intel(R) Xeon(R) Processor, sans réseau. Ce ne sont pas des temps de réponse HTTP, et ce n'est pas une mesure dans un isolat Workers : même moteur V8, mais matériel, démarrage et optimisation à chaud différents. Les chiffres donnent un ordre de grandeur, pas une garantie.
+
+- **À froid** : premier rejeu dans un processus neuf, code non encore optimisé par le moteur (médiane de 5 processus).
+- **À chaud** : médiane de 30 rejeux dans le même processus.
+
+| Scénario | Pas | Durée de partie | Commandes (plages) | Replay JSON | Cercles de collision | Mécaniques | CPU à froid | CPU à chaud | Par pas, à chaud |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Canyon, pneumatique | 6669 | 111 s | 3389 | 13.9 ko | 77 | 0 | 115.9 ms | 6.77 ms | 1.01 µs |
+| Ville, pneumatique | 7425 | 124 s | 3339 | 13.7 ko | 83 | 25 | 184.8 ms | 21.82 ms | 2.94 µs |
+| Tempête, pneumatique | 6007 | 100 s | 2562 | 10.6 ko | 69 | 24 | 228.4 ms | 17.19 ms | 2.86 µs |
+| Ville, sauvetage lourd amélioré (8 places, 16 bouées) | 9736 | 162 s | 4093 | 16.7 ko | 83 | 25 | 140.7 ms | 28.6 ms | 2.94 µs |
+| Tempête, aéroglisseur | 8554 | 143 s | 4280 | 17.5 ko | 69 | 24 | 248.1 ms | 24.95 ms | 2.92 µs |
+| Tempête difficile, courant fort, bateau rapide | 5691 | 95 s | 2777 | 11.5 ko | 69 | 24 | 229.1 ms | 19.47 ms | 3.42 µs |
+
+Lecture des résultats :
+
+- **Durée de la partie** : le coût est proportionnel au nombre de pas (1856 pas : 6.39 ms, 3712 pas : 12.42 ms, 5568 pas : 17.23 ms, 7425 pas : 23.58 ms, même parcours tronqué). Une partie plus longue coûte donc plus cher, sans plafond naturel autre que la limite de 30 minutes imposée par `validateReplay`.
+- **Nombre d'entités et complexité des collisions** : le canyon (77 cercles, aucune mécanique) coûte environ 1 µs par pas ; la ville et la tempête (70 à 83 cercles et 24 à 25 mécaniques actives) environ 3 µs par pas. Ce sont les mécaniques de niveau et les tests de collision des bouées contre tous les cercles qui pèsent, pas le bateau.
+- **Nombre de commandes et taille du journal** : négligeables. La lecture et la validation du JSON prennent moins de 0,1 ms ; la génération du parcours à partir de la graine aussi. Le journal fait 10 à 18 ko.
+- **Niveau et événements** : pas d'effet mesurable des événements eux-mêmes (chocs, sauvetages) ; c'est le niveau qui fixe le coût par pas.
+- **Froid contre chaud** : l'écart est d'un facteur 7 à 17. C'est le point le plus important : un rejeu exécuté dans un isolat qui vient de démarrer coûte de l'ordre de 100 à 250 ms de processeur, pas 20.
+
+**Conséquence pour le plan gratuit** (10 ms de processeur par requête Workers) : un rejeu complet ne tient pas. À chaud, seul le canyon passe sous 10 ms ; les autres niveaux demandent 17 à 29 ms, et à froid tous dépassent la limite d'un facteur 10 à 25. Il ne faut donc pas compter sur un rejeu complet dans une requête du plan gratuit.
+
+## Architectures comparées
+
+| | A. Worker seul + D1 | B. Worker frontal + Durable Object SQLite par classement | C. Rejeu différé ou échantillonné | D. Rejeu par les pairs |
+| --- | --- | --- | --- | --- |
+| Principe | Le Worker valide, rejoue, écrit dans une base D1 partagée | Le Worker frontal valide la forme et limite le débit ; un objet durable par classement (niveau × catégorie × saison) rejoue et stocke, comme pour Rise of Empire | Le score est accepté comme « non vérifié », le rejeu n'est fait que pour les scores qui entrent dans le haut du classement, ou plus tard | D'autres joueurs rejouent le replay dans leur navigateur et confirment l'empreinte |
+| Coût processeur côté serveur | Rejeu complet à chaque soumission | Identique, mais sérialisé par classement | Faible : validation de forme seulement pour la plupart des soumissions | Quasi nul |
+| Tenue dans 10 ms | Non | Non | Oui pour l'acceptation ; non pour le rejeu lui-même | Oui |
+| Concurrence d'écriture | À gérer en SQL | Résolue par construction (un objet, un fil) | Selon le stockage choisi | Selon le stockage choisi |
+| Confiance | Forte | Forte | Forte seulement pour les scores rejoués | Moyenne : suppose des pairs honnêtes, à croiser |
+| Complexité | Faible | Moyenne | Moyenne | Élevée |
+
+Points encore inconnus, à lever avant toute décision et sans rien déployer :
+
+1. Le temps processeur réel dans `workerd` en local (Miniflare), à froid et à chaud. Les mesures Node ne le remplacent pas.
+2. Les limites de temps processeur applicables à un Durable Object sur le plan gratuit, à relire dans la documentation au moment de décider.
+3. La reprise d'un rejeu en plusieurs requêtes : elle exigerait de sérialiser l'état complet de la simulation, ce que le code ne sait pas faire aujourd'hui (les objets se référencent entre eux). C'est un chantier à part entière.
+4. Le déterminisme entre moteurs : un replay enregistré sous Firefox ou Safari doit donner la même empreinte sous V8. Non vérifié.
+
+Avec les éléments actuels, l'option la plus réaliste à budget nul est **C adossée à B** : acceptation immédiate et peu coûteuse, classement stocké dans un objet durable, rejeu complet réservé aux scores de tête, exécuté hors du chemin de la requête si la plateforme le permet. Si le rejeu ne peut pas s'exécuter du tout sur le plan gratuit, il reste un classement « non vérifié » clairement étiqueté, ou l'option D.
+
 ## Décisions à prendre par le propriétaire du projet
 
 1. Autoriser ou non la création d'un Worker et d'objets durables sur le compte Cloudflare.
@@ -71,6 +119,7 @@ Sources : [limites des Durable Objects](https://developers.cloudflare.com/durabl
 
 ## Ordre proposé
 
-1. RR.20 côté client : pas fixe, enregistrement des commandes, rejeu local, fantôme. Aucun serveur.
-2. Prototype local du rejeu serveur et mesure du temps processeur.
-3. Décisions ci-dessus, puis seulement déploiement.
+1. RR.20 côté client : fait en v0.6.
+2. Mesure locale du coût du rejeu sous Node : faite en v0.6 (ci-dessus).
+3. Même mesure dans `workerd` en local, et rejeux croisés entre navigateurs.
+4. Décisions ci-dessus, puis seulement déploiement.

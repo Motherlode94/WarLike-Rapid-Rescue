@@ -72,8 +72,11 @@ export function createStage(canvas) {
       if (stage._acc < 0.75) return;
       stage.fps = stage._frames / stage._acc; stage._acc = 0; stage._frames = 0;
       if (!stage.dynRes) return;
+      // Hystérésis : chaque changement de résolution provoque un à-coup visible, donc on ne baisse
+      // qu'après deux relevés lents de suite et on ne remonte qu'après une longue période fluide.
       let s = stage.scale;
-      if (stage.fps < 50) s = Math.max(0.5, s - 0.1); else if (stage.fps > 57) s = Math.min(1, s + 0.05);
+      stage._slow = stage.fps < 48 ? (stage._slow || 0) + 1 : 0; stage._fast = stage.fps > 58 ? (stage._fast || 0) + 1 : 0;
+      if (stage._slow >= 2) { s = Math.max(0.5, s - 0.15); stage._slow = 0; } else if (stage._fast >= 8) { s = Math.min(1, s + 0.1); stage._fast = 0; }
       if (s !== stage.scale) { stage.scale = s; stage.resize(); }
       stage._lowT = stage.fps < 30 && stage.scale <= 0.5 ? stage._lowT + 1 : 0;
       if (stage.auto && stage._lowT >= 4) {

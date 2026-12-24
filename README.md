@@ -3,7 +3,7 @@
 Jeu de sauvetage nautique en 3D, autonome et Web-first : pilotez un bateau de secours dans un canyon, récupérez les naufragés (trois à bord, les suivants remorqués sur des bouées), évitez rochers, troncs et îlots, puis débarquez tout le monde dans les zones sûres.
 
 - **Jouer** : https://warlike-rapid-rescue.pages.dev/
-- **Version** : 0.5.0
+- **Version** : 0.6.0 (règles de simulation n° 1)
 - **Plateformes** : Android, PC et tablette, à priorité égale (navigateur avec WebGL 2).
 - Indépendant de WarLike Engine. Aucun service payant, aucune étape de build.
 
@@ -57,6 +57,23 @@ L'écran **Missions** (depuis l'accueil) regroupe quatre onglets.
 
 Le **parcours du jour** est déterministe : à une date donnée, tout le monde joue le même niveau avec la même graine. Le niveau tourne entre les trois existants ; les obstacles et les naufragés changent chaque jour.
 
+## Simulation déterministe, replays, fantômes et codes
+
+- **Pas fixe** : la simulation avance à 60 pas par seconde quelle que soit la fréquence d'affichage ; le rendu interpole entre deux pas. Une partie donne le même résultat à 30, 60, 120 ou 144 images par seconde (testé).
+- **Replays** : chaque partie terminée est enregistrée (parcours, règles, bateau, améliorations, version des règles, commandes pas à pas ; 10 à 20 ko). Le lecteur propose lecture, pause, vitesse ×1 à ×8, retour au début, navigation dans le temps, et un résumé : résultat, sauvetages, collisions, trajectoire sur une carte. À l'ouverture, le replay est rejoué en entier et comparé à son empreinte : un replay modifié est signalé.
+- **Export et import** : par fichier ou par copier-coller, sans serveur. Un replay d'une autre version des règles est refusé avec un message explicite.
+- **Fantômes** : meilleur passage, dernier passage, replay importé ou parcours de référence, au choix dans les paramètres. Le fantôme n'existe que dans le rendu : il n'a ni collision ni effet sur la partie, et n'apparaît que si le parcours est le même (niveau, graine, difficulté, modificateurs, règles). L'écart de temps est affiché.
+- **Codes de parcours** (bouton « Parcours ») : un code du type `RR-02NEE1N-PN` contient le niveau, la graine, la difficulté, les modificateurs (courant fort, coque fragile, brume épaisse), la version des règles et un éventuel bateau imposé. Les codes faux ou d'une autre version des règles sont refusés. Les parcours personnalisés rapportent des pièces mais pas de médailles de niveau.
+- **Reprise** : la partie en cours est sauvegardée sous forme de journal de commandes. Si le navigateur la suspend ou recharge la page, le menu propose de la reprendre au pas exact.
+
+`SIM_VERSION` (dans `src/core/config.js`) doit être incrémentée à tout changement qui modifie le déroulement d'une partie, puis `node tools/gen-reference.mjs` relancé ; un test échoue sinon.
+
+## Mesures de performance
+
+Ajouter `?fps` à l'adresse, appuyer sur F3, ou activer « Mesures de performance » dans les paramètres. Le panneau affiche : images par seconde instantanées et moyennes, temps par image, temps de simulation (par image et par pas), temps de rendu côté processeur, temps GPU si le navigateur le permet, survivants, bouées, objets actifs, appels de dessin, triangles, résolution interne, profil graphique, mémoire si mesurable.
+
+Deux bancs séparent les coûts : « Banc simulation » rejoue le parcours de référence sans rien afficher, « Banc rendu » survole le parcours simulation à l'arrêt. « Exporter » fournit tous les relevés en JSON.
+
 ## Niveaux
 
 Le menu d'accueil sert de sélecteur : chaque carte affiche les étoiles et le record du niveau. Tous les niveaux sont ouverts d'emblée.
@@ -104,12 +121,12 @@ npm run serve        # python3 -m http.server 8080, puis http://localhost:8080
 ## Tests
 
 ```
-npm test                                   # simulation : 24 tests, sans dépendance
+npm test                                   # simulation : 31 tests, sans dépendance
 python3 tests/browser-smoke.py             # navigateur : nécessite Playwright (Python) et Chrome
 ```
 
-- `tests/sim.test.mjs` vérifie le tracé, la génération, la physique du bateau, les collisions, le remorquage, le sauvetage, le score, le cache hors ligne, chacune des vingt mécaniques, les bateaux, l'économie, les achats, les migrations de sauvegarde, les médailles, les missions et le parcours du jour, et fait terminer 8 parcours aléatoires et les trois niveaux avec chacun des six bateaux par un pilote automatique (`tests/bot.mjs`).
-- `tests/browser-smoke.py` joue les trois niveaux en entier dans Chrome, parcourt le garage (aperçu des six bateaux, achat, amélioration, cosmétiques, rechargement de la page), l'écran Missions et le parcours du jour, contrôle l'absence d'erreur console, la pause, les paramètres, les trois profils graphiques et les commandes tactiles en émulation portrait et paysage.
+- `tests/sim.test.mjs` vérifie le tracé, la génération, la physique du bateau, les collisions, le remorquage, le sauvetage, le score, le cache hors ligne, chacune des vingt mécaniques, les bateaux, l'économie, les achats, les migrations de sauvegarde, les médailles, les missions, le parcours du jour, le pas fixe, les replays, la reprise, les fantômes et les codes de parcours, et fait terminer 8 parcours aléatoires et les trois niveaux avec chacun des six bateaux par un pilote automatique (`tests/bot.mjs`).
+- `tests/browser-smoke.py` joue les trois niveaux en entier dans Chrome, parcourt le garage (aperçu des six bateaux, achat, amélioration, cosmétiques, rechargement de la page), l'écran Missions, le parcours du jour, les replays, les fantômes, les codes, la reprise après rechargement, le panneau `?fps` et le chargement hors ligne, contrôle l'absence d'erreur console, la pause, les paramètres, les trois profils graphiques et les commandes tactiles en émulation portrait et paysage.
 
 ## Architecture
 
@@ -119,7 +136,9 @@ La simulation est pure (aucun accès au DOM ni à Three.js) et séparée du rend
 
 | Dossier | Rôle |
 | --- | --- |
-| `src/core` | Boucle de jeu et états (`game.js`), simulation complète (`sim.js`), constantes, aléatoire déterministe |
+| `src/core` | Boucle de jeu et états (`game.js`), simulation complète (`sim.js`), horloge à pas fixe (`clock.js`), constantes, aléatoire déterministe |
+| `src/replay` | Enregistrement, rejeu et analyse (`record.js`), codes de parcours (`code.js`), stockage, fantôme, parcours de référence |
+| `src/perf` | Instrumentation |
 | `src/rendering` | Scène Three.js, éclairage, ombres, ciel, caméra, profils graphiques, résolution dynamique |
 | `src/physics` | Collisions du bateau |
 | `src/water` | Shader de l'eau, sillage, éclaboussures, écume |
@@ -134,13 +153,18 @@ La simulation est pure (aucun accès au DOM ni à Three.js) et séparée du rend
 | `src/audio` | Moteur, eau, effets |
 | `src/save` | Profil, achats et migrations (`profile.js`, pur), accès au stockage (`save.js`) |
 | `tests` | Certification automatisée |
+| `tools` | Génération du service worker et des parcours de référence, banc de coût du rejeu |
+| `docs` | Certification (`CERTIFICATION.md`), étude serveur (`ONLINE-ARCHITECTURE.md`) |
 | `prototype/v0.1.html` | Prototype d'origine en un seul fichier, conservé pendant la transition |
 
 ## Déploiement
 
 Cloudflare Pages sert la racine du dépôt telle quelle (branche `main`, aucune commande de build). `sw.js` met le jeu en cache pour l'installation PWA et le jeu hors ligne ; après tout ajout de fichier ou changement de `VERSION` (`src/core/config.js`), lancer `node tools/gen-sw.mjs` (un test le vérifie).
 
-## Limites connues (v0.5)
+## Limites connues (v0.6)
+
+L'état exact de chaque vérification, émulée ou physique, est dans [docs/CERTIFICATION.md](docs/CERTIFICATION.md).
+
 
 - **Aucun test sur appareil Android physique.** Les commandes tactiles et les mises en page portrait et paysage ont été vérifiées en émulation dans Chrome uniquement.
 - **Fréquence d'images non mesurée sur appareils de référence.** Les tests tournent en rendu logiciel, ce qui ne dit rien des 30/60 images par seconde visées. La résolution dynamique et la baisse automatique de profil sont en place mais restent à calibrer sur du matériel réel.
@@ -154,7 +178,9 @@ Cloudflare Pages sert la racine du dépôt telle quelle (branche `main`, aucune 
 - **Commandes tactiles** : trois modes, sans repositionnement ni redimensionnement des boutons.
 - **Équilibrage de l'économie et des bateaux** : prix, gains et caractéristiques sont une première proposition, validée seulement par le pilote automatique (une partie correcte rapporte environ 150 à 250 pièces).
 - **Parcours du jour et missions** : calculés sur l'horloge de l'appareil, donc contournables en changeant la date. Sans conséquence tant que tout est local.
-- **Mesures de performance** : images par seconde, mémoire et coût séparé de la simulation et du rendu ne sont pas encore instrumentés.
+- **Déterminisme entre moteurs** : vérifié sous V8 (Node et Chrome). Les fonctions trigonométriques peuvent différer d'un moteur JavaScript à l'autre ; un replay enregistré sous Firefox ou Safari n'a pas encore été rejoué sous Chrome, ni l'inverse.
+- **Commandes par image** : la commande du joueur est lue une fois par image et appliquée à chaque pas de cette image ; à 30 images par seconde la direction est donc échantillonnée 30 fois par seconde.
+- **Mesures de performance** : l'outil existe, mais aucun relevé n'a été fait sur un appareil réel. Le temps GPU dépend d'une extension que beaucoup de navigateurs mobiles désactivent ; la mémoire n'est mesurable que sous Chrome.
 - **Sauvegarde** : stockage local du navigateur ; dans un cadre isolé ou en navigation privée, le jeu fonctionne mais ne conserve rien.
 
 Feuille de route : voir [ROADMAP.md](ROADMAP.md).

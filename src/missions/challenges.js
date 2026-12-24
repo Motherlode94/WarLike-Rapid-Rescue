@@ -93,7 +93,7 @@ export function refreshChallenges(save, now = new Date()) {
 export function recordRun(save, { mode, levelId, boat, sim, r, now = new Date() }) {
   const c = refreshChallenges(save, now), lines = [], ev = evaluateRun(sim, r, levelId), fresh = [];
   const finished = sim.state === 'done';
-  if (c.medals[levelId] && mode !== 'random') {
+  if (c.medals[levelId] && (mode === levelId || mode === 'daily')) {      // ni parcours aléatoire ni parcours personnalisé
     c.secondary[levelId] = c.secondary[levelId].map((had, i) => { if (!had && ev.secondary[i]) { lines.push({ label: `Objectif : ${SECONDARY[levelId][i][0]}`, coins: SECONDARY_COINS }); return true; } return had; });
     if (c.secondary[levelId].every(Boolean)) ev.medals.push('side');
     for (const m of ev.medals) if (!c.medals[levelId].includes(m)) { c.medals[levelId].push(m); fresh.push(m); lines.push({ label: `Médaille : ${MEDALS[m].name}`, coins: MEDAL_COINS }); }
@@ -111,7 +111,7 @@ export function recordRun(save, { mode, levelId, boat, sim, r, now = new Date() 
   } };
   advance(c.missions.daily, DAILY_COINS, 'Mission du jour'); advance(c.missions.weekly, WEEKLY_COINS, 'Objectif de la semaine');
   for (const k in sim.seen) if (!c.seen.includes(k)) c.seen.push(k);
-  const key = mode === 'daily' ? 'daily' : mode === 'random' ? 'random' : levelId;
+  const key = mode === 'daily' ? 'daily' : mode === 'random' ? 'random' : mode === 'custom' ? 'custom' : levelId;
   c.records[key] = c.records[key] || {}; const isRecord = r.score > (c.records[key][boat] || 0); if (isRecord) c.records[key][boat] = r.score;
   c.history.unshift({ d: now.toISOString().slice(0, 16), mode: key, level: levelId, boat, score: r.score, saved: r.saved, stars: r.stars, time: Math.round(r.time), sunk: r.sunk });
   c.history.length = Math.min(c.history.length, 30);

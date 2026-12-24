@@ -11,7 +11,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const mmss = t => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
 const MODE = { canyon: 'Canyon', city: 'Ville inondée', storm: 'Archipel en tempête', random: 'Aléatoire', daily: 'Parcours du jour' };
 
-export function createJournal(save) {
+export function createJournal(save, extra = {}) {
   let tab = 'missions';
   const body = $('journalBody');
   const task = (label, p, n, done, coins) => {
@@ -59,7 +59,7 @@ export function createJournal(save) {
   function render() {
     body.textContent = '';
     document.querySelectorAll('#journalTabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-    ({ missions, medals, notebook, records })[tab]();
+    ({ missions, medals, notebook, records, ...Object.fromEntries(Object.entries(extra).map(([k, fn]) => [k, () => fn(body)])) })[tab]();
   }
   document.querySelectorAll('#journalTabs button').forEach(b => b.addEventListener('click', () => { tab = b.dataset.tab; render(); }));
   return { render, open(t) { if (t) tab = t; render(); } };

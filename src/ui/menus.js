@@ -3,7 +3,7 @@ import { fmtTime } from './hud.js';
 const $ = id => document.getElementById(id);
 import { LEVELS } from '../world/levels.js';
 import { dailyCourse } from '../missions/challenges.js';
-const SCREENS = ['menu', 'pause', 'settings', 'end', 'journal'];
+const SCREENS = ['menu', 'pause', 'settings', 'end', 'journal', 'custom'];
 
 export function createMenus(save, handlers) {
   let back = 'menu';

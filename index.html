@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>WarLike — Rapid Rescue</title>
-<meta name="claude:search" content="WarLike Rapid Rescue, version 0.5 d'un jeu de sauvetage nautique en 3D. Le joueur pilote un bateau de secours dans un canyon, récupère des naufragés à bord ou sur des bouées remorquées, évite rochers, troncs et îlots, et les débarque dans les zones sûres. Jeu d'arcade casual en vue à la troisième personne, jouable au clavier, au tactile ou à la manette. Trois niveaux, six bateaux à débloquer et améliorer dans un garage, pièces et grades, médailles, parcours du jour et missions quotidiennes.">
+<meta name="claude:search" content="WarLike Rapid Rescue, version 0.6 d'un jeu de sauvetage nautique en 3D. Le joueur pilote un bateau de secours dans un canyon, récupère des naufragés à bord ou sur des bouées remorquées, évite rochers, troncs et îlots, et les débarque dans les zones sûres. Jeu d'arcade casual en vue à la troisième personne, jouable au clavier, au tactile ou à la manette. Trois niveaux, six bateaux à débloquer et améliorer dans un garage, pièces et grades, médailles, parcours du jour, missions, replays, fantômes et codes de parcours à partager.">
 <meta name="theme-color" content="#0d1b24">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -76,6 +76,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #hullfill{height:100%;width:100%;background:var(--safe);transition:width .2s,background .2s}
 #time{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
 #hr .spd{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}#hr .spd b{color:var(--text);font-size:17px}
+#ghostDelta{font-size:12px;color:var(--accent);font-variant-numeric:tabular-nums;white-space:nowrap}#ghostDelta.ahead{color:var(--safe)}
 #pauseBtn{position:absolute;right:10px;top:max(10px,env(safe-area-inset-top));pointer-events:auto;width:42px;height:42px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-size:15px}
 #toast{position:absolute;left:50%;top:24%;transform:translateX(-50%);background:var(--panel);padding:8px 16px;border-radius:999px;font-weight:600;opacity:0;transition:opacity .3s;text-align:center;max-width:92vw}
 @media (max-width:640px){#prog{top:calc(max(10px,env(safe-area-inset-top)) + 128px);width:min(84vw,420px)}#toast{top:32%}}
@@ -93,6 +94,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   <div class="pill" id="hr">
     <div id="time">0:00</div>
     <div class="spd"><b id="speed">0</b> km/h</div>
+    <div id="ghostDelta" hidden></div>
   </div>
   <button id="pauseBtn" aria-label="Pause">❚❚</button>
   <div id="toast"></div>
@@ -117,10 +119,19 @@ button{font:inherit;color:inherit;cursor:pointer}
 .coin{width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffe9a0,#f5b301);border:2px solid #b97f00;display:inline-block}
 .sep{width:1px;height:16px;background:var(--line);margin:0 4px}
 .xpbar{width:90px;height:7px;border-radius:4px;background:rgba(255,255,255,.16);overflow:hidden}.xpbar div{height:100%;background:var(--safe);width:0}
-.btns.row2{flex-direction:row;flex-wrap:wrap}.btns.row2 .go{flex:1 1 30%;min-width:0;padding:11px 8px;font-size:15px}
+.btns.row2{flex-direction:row;flex-wrap:wrap}.btns.row2 .go{flex:1 1 22%;min-width:0;padding:11px 8px;font-size:15px}
 .rewards{text-align:left;font-size:13px;margin:8px 0;background:rgba(255,255,255,.05);border-radius:10px;padding:8px 12px}
 .rewards div{display:flex;justify-content:space-between;gap:10px;padding:1px 0;color:var(--muted)}.rewards b{color:var(--text);font-variant-numeric:tabular-nums}
 .rewards .tot{border-top:1px solid var(--line);margin-top:4px;padding-top:5px;color:var(--text);font-weight:700}.rewards .tot b{color:#f5b301}.rewards .xp{color:var(--safe);font-weight:600}
+.seg.small button{font-size:12px;padding:8px 2px}
+#resumeRun{width:100%;margin-top:10px;border-color:var(--safe);color:var(--safe)}
+.codeRow{display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;color:var(--muted);margin:6px 0}.codeRow b{color:var(--text);font-family:ui-monospace,Consolas,monospace;letter-spacing:.04em;user-select:all;-webkit-user-select:all}
+.buy.alt{background:transparent;color:var(--text);border:1px solid var(--line)}
+.rowBtns{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}.rowBtns input[type=file]{font-size:12px;color:var(--muted);max-width:190px}
+.paste,.field{width:100%;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;color:var(--text);padding:8px 10px;font:13px ui-monospace,Consolas,monospace;user-select:text;-webkit-user-select:text;touch-action:auto}
+.ok{color:var(--safe)}.warn{color:var(--accent)}
+.fieldRow{display:flex;gap:8px;align-items:center}.fieldRow .field{flex:1;min-width:0}
+.ev{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;padding:1px 0}
 .lvl.wide{grid-column:1/-1;min-height:0}.lvl.wide .lvlNum{background:var(--safe)}
 .wideCard{max-width:600px}
 .task{background:rgba(255,255,255,.05);border-radius:10px;padding:8px 12px;margin:5px 0}
@@ -160,9 +171,10 @@ button{font:inherit;color:inherit;cursor:pointer}
   <div class="card">
     <div class="brand">WarLike Gaming</div>
     <h1>Rapid Rescue</h1>
-    <div class="ver">Version 0.5 — choisissez un niveau</div>
+    <div class="ver">Version 0.6 — choisissez un niveau</div>
     <div class="walletBar"><span class="coin"></span><b id="mCoins">0</b><span class="sep"></span><b id="mGrade">Mousse</b><div class="xpbar"><div id="mXp"></div></div></div>
     <p>Récupérez les naufragés, déposez-les au poste de secours ou à l'arrivée. Trois places à bord, les suivants sont remorqués sur des bouées.</p>
+    <button class="go alt" id="resumeRun" hidden></button>
     <div class="levels" id="levels">
       <button class="lvl" data-level="canyon"><span class="lvlNum">1</span><b>Canyon</b><small>Rapides, rochers et passages étroits</small><span class="lvlBest"></span></button>
       <button class="lvl" data-level="city"><span class="lvlNum">2</span><b>Ville inondée</b><small>Toits, écluses, tourbillons, câbles tombés</small><span class="lvlBest"></span></button>
@@ -170,7 +182,7 @@ button{font:inherit;color:inherit;cursor:pointer}
       <button class="lvl rnd" data-level="random"><span class="lvlNum">?</span><b>Parcours aléatoire</b><small>Un canyon différent à chaque partie</small><span class="lvlBest"></span></button>
       <button class="lvl wide" data-level="daily"><span class="lvlNum">J</span><b>Parcours du jour</b><small></small><span class="lvlBest"></span></button>
     </div>
-    <div class="btns row2"><button class="go" id="openGarage">Garage</button><button class="go alt" id="openJournal">Missions</button><button class="go alt" id="openSettings">Paramètres</button></div>
+    <div class="btns row2"><button class="go" id="openGarage">Garage</button><button class="go alt" id="openJournal">Missions</button><button class="go alt" id="openCourse">Parcours</button><button class="go alt" id="openSettings">Paramètres</button></div>
 
     <div class="keys">
       <b>Z Q S D / flèches</b><span>gaz, frein, direction</span>
@@ -204,6 +216,10 @@ button{font:inherit;color:inherit;cursor:pointer}
       <div class="seg" data-setting="controls"><button data-v="joystick">Joystick</button><button data-v="buttons">Boutons</button><button data-v="swipe">Glissement</button></div>
       <div class="lbl">Caméra</div>
       <div class="seg" data-setting="camera"><button data-v="near">Proche</button><button data-v="normal">Normale</button><button data-v="far">Éloignée</button></div>
+      <div class="lbl">Fantôme en course</div>
+      <div class="seg small" data-setting="ghost"><button data-v="off">Aucun</button><button data-v="best">Meilleur</button><button data-v="last">Dernier</button><button data-v="import">Importé</button><button data-v="ref">Référence</button></div>
+      <div class="lbl">Mesures de performance (aussi : ?fps ou F3)</div>
+      <div class="seg" data-setting="diag"><button data-v="off">Masquées</button><button data-v="on">Affichées</button></div>
       <div class="lbl"><label for="vol">Volume</label></div>
       <input type="range" id="vol" min="0" max="100" step="5">
     </div>
@@ -214,9 +230,30 @@ button{font:inherit;color:inherit;cursor:pointer}
   <div class="card wideCard">
     <div class="brand">Rapid Rescue</div>
     <h2>Missions</h2>
-    <div class="seg" id="journalTabs"><button data-tab="missions" class="on">Missions</button><button data-tab="medals">Médailles</button><button data-tab="notebook">Carnet</button><button data-tab="records">Records</button></div>
+    <div class="seg" id="journalTabs"><button data-tab="missions" class="on">Missions</button><button data-tab="medals">Médailles</button><button data-tab="notebook">Carnet</button><button data-tab="records">Records</button><button data-tab="replays">Replays</button></div>
     <div id="journalBody" class="set"></div>
     <div class="btns"><button class="go" id="closeJournal">Fermer</button></div>
+  </div>
+</div>
+<div class="ov" id="custom" hidden>
+  <div class="card wideCard">
+    <div class="brand">Rapid Rescue</div>
+    <h2>Parcours personnalisé</h2>
+    <div class="set">
+      <div class="lbl">Niveau</div><div class="seg" id="ccLevel"></div>
+      <div class="lbl">Graine du parcours (0 à 99999)</div>
+      <div class="fieldRow"><input class="field" id="ccSeed" type="number" min="0" max="99999" inputmode="numeric"><button class="buy alt" id="ccRandom">Au hasard</button></div>
+      <div class="lbl">Difficulté</div><div class="seg" id="ccDiff"></div>
+      <div class="lbl">Modificateurs</div><div class="seg" id="ccMods"></div>
+      <div class="lbl">Bateau</div><div class="seg small" id="ccBoat"></div>
+      <p class="tabNote" id="ccNote"></p>
+      <div class="lbl">Code à partager</div>
+      <div class="fieldRow"><input class="field" id="ccCode" readonly><button class="buy" id="ccCopy">Copier</button></div>
+      <div class="lbl">Importer un code</div>
+      <div class="fieldRow"><input class="field" id="ccImport" placeholder="RR-XXXXXXX-XX" autocomplete="off" autocapitalize="characters"><button class="buy alt" id="ccLoad">Charger</button></div>
+      <p id="ccMsg"></p>
+    </div>
+    <div class="btns row2"><button class="go" id="ccPlay">Jouer ce parcours</button><button class="go alt" id="closeCourse">Fermer</button></div>
   </div>
 </div>
 <div class="ov" id="end" hidden>
@@ -231,9 +268,11 @@ button{font:inherit;color:inherit;cursor:pointer}
       <div><small>Score</small><b id="eScore">0</b></div>
     </div>
     <div id="eRewards" class="rewards"></div>
+    <div class="codeRow"><span>Code du parcours</span><b id="eCode"></b><button class="buy alt" id="eCopy">Copier</button></div>
     <p id="eInfo"></p>
     <div class="btns">
       <button class="go" id="again">Rejouer ce parcours</button>
+      <button class="go alt" id="eReplay">Voir le replay</button>
       <button class="go alt" id="next">Niveau suivant</button>
       <button class="go alt" id="endQuit">Menu principal</button>
     </div>
@@ -295,6 +334,31 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div id="tabUp" hidden></div>
     <div id="tabLook" hidden></div>
   </div>
+</div>
+
+<style>
+#rbar{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(680px,96vw);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 10px;display:flex;align-items:center;gap:8px;backdrop-filter:blur(4px)}
+#rbar button{width:42px;height:38px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);font-size:15px;flex:none}
+#rbar button.wide{width:auto;padding:0 12px;font-size:13px}
+#rSeek{flex:1;min-width:60px;accent-color:var(--accent);touch-action:pan-x}
+#rTime{font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
+#rsum{position:fixed;right:10px;top:70px;bottom:70px;width:min(330px,92vw);background:var(--ink);border:1px solid var(--line);border-radius:14px;padding:12px 14px;overflow:auto;touch-action:pan-y}
+#rMap{width:100%;height:auto;background:#0a141b;border-radius:10px;margin-top:8px}
+#perf{position:fixed;left:8px;bottom:8px;max-width:min(430px,96vw);background:rgba(0,0,0,.78);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:11px/1.45 ui-monospace,Consolas,monospace;color:#d7f5df;z-index:8}
+#perfText{margin:0;white-space:pre-wrap}
+#perf .rowBtns button{font:inherit;border:1px solid var(--line);background:rgba(255,255,255,.08);border-radius:6px;padding:3px 7px;color:#fff}
+#perfBench{margin:5px 0 0;color:#ffe9a0;white-space:normal}
+</style>
+<div id="rbar" hidden>
+  <button id="rRestart" aria-label="Revenir au début">⏮</button><button id="rPlay" aria-label="Lecture ou pause">❚❚</button><button id="rSpeed" aria-label="Vitesse de lecture">×1</button>
+  <input type="range" id="rSeek" min="0" max="100" step="30" aria-label="Position dans le replay"><span id="rTime">0:00</span>
+  <button id="rInfo" class="wide">Résumé</button><button id="rClose" aria-label="Fermer le replay">✕</button>
+</div>
+<div id="rsum" hidden><div class="brand">Replay</div><div id="rSumBody"></div><div class="lbl">Trajectoire</div><canvas id="rMap" width="300" height="520"></canvas></div>
+<div id="perf" hidden>
+  <pre id="perfText">mesures…</pre>
+  <div class="rowBtns"><button id="perfSim">Banc simulation</button><button id="perfRender">Banc rendu</button><button id="perfExport">Exporter</button></div>
+  <p id="perfBench"></p>
 </div>
 
 <script type="module" src="src/main.js"></script>

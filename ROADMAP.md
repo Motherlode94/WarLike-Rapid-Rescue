@@ -46,19 +46,33 @@ Un seul fichier HTML : bateau pilotable, canyon, naufragés, bouées remorquées
 | RR.13 Missions quotidiennes et hebdomadaires | Trois missions par jour, deux objectifs par semaine, sans série ni pénalité | Fait |
 | RR.13 Carnet et records | Vingt découvertes, bateaux, grades, totaux ; meilleur score par niveau et bateau, trente dernières parties | Fait |
 
-## À valider avant de considérer les versions 0.2 à 0.5 comme certifiées
+## v0.6 — simulation déterministe, replays, fantômes, codes, mesures (publié)
 
-1. Essai sur au moins deux téléphones Android réels (un milieu de gamme, un entrée de gamme) : commandes, lisibilité, 30 images par seconde minimum.
+| Lot | Contenu | État |
+| --- | --- | --- |
+| RR.20a Simulation déterministe | Pas fixe à 60 Hz, rendu interpolé, aléatoire à graine, commandes quantifiées, en-tête complet, version des règles, reprise après interruption | Fait. Identité vérifiée à 30, 60, 120, 144 images par seconde et à cadence irrégulière, sous V8 uniquement |
+| RR.20b Replays | Enregistrement, lecture, pause, vitesse, redémarrage, navigation temporelle, résumé (sauvetages, collisions, trajectoire, résultat), export et import, versions incompatibles signalées | Fait |
+| RR.20c Fantômes | Meilleur, dernier, importé, référence ; sans collision ni influence ; parcours compatibles seulement ; écart de temps | Fait |
+| RR.20d Codes de parcours | Niveau, graine, difficulté, modificateurs, version des règles, bateau imposé ; copie, import, validation | Fait |
+| RR.PERF.01 Instrumentation | Panneau `?fps`, bancs séparés simulation et rendu, export | Fait. Aucun relevé sur appareil réel |
+| RR.CERT.01 Compatibilité | Matrice dans `docs/CERTIFICATION.md`, tests émulés étendus | Émulé : fait. **Physique : rien** |
+| RR.21 Étude serveur | Coût du rejeu mesuré localement, architectures comparées | Étude seule, rien de créé |
+
+## À valider sur appareils réels
+
+Voir `docs/CERTIFICATION.md`. Aucune plateforme n'est certifiée tant que ces essais ne sont pas faits :
+
+1. Deux téléphones Android (milieu et entrée de gamme) et une tablette : commandes, lisibilité, relevés `?fps` exportés.
 2. Installation PWA et lancement hors ligne sur Android.
-3. Essai avec une manette.
-4. Calibrage des profils graphiques d'après les mesures.
+3. Une vraie manette.
+4. Mise en veille, appel entrant, changement d'application en pleine partie, puis reprise.
+5. Un replay enregistré sur un navigateur et rejoué sur un autre moteur.
 
 ## Suite prévue
 
 | Version | Lot | Contenu |
 | --- | --- | --- |
-| 0.6 | RR.20 Replays et partage | Pas de temps fixe, enregistrement des commandes, rejeu déterministe, fantôme du meilleur passage, codes de parcours, carte de résultat exportable. Sans serveur |
-| 0.6 | Certification | Mesure des images par seconde, de la mémoire, et du coût séparé simulation / rendu ; écran de diagnostic |
+| à planifier | RR.20 (reste) | Carte de résultat exportable en image, comparaison côte à côte de deux replays |
 | 0.7 | RR.18 Modes de jeu | Contre-la-montre, survie, sauvetage intégral, parcours infini, puis exploration libre, missions d'urgence, campagne |
 | 0.7+ | RR.19 Simulation aquatique | Courants variables, vagues plus fortes, météo changeante, réactions des passagers, en gardant les profils graphiques modestes |
 | 0.8+ | RR.14 à RR.17 Environnements | Arctique (icebergs dérivants, glace à briser, brouillard), Jungle (cascades, lianes, rapides), Port industriel (cargos en manœuvre, conteneurs flottants, grues), Naufrage (évacuation massive, coque qui s'incline, canots). Chaque niveau apporte ses mécaniques |

@@ -5,12 +5,12 @@ import { COSMETICS, DEFAULT_COSMETICS } from '../boat/cosmetics.js';
 import { gradeFor } from '../progress/economy.js';
 import { defaultChallenges } from '../missions/challenges.js';
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 export function defaultSave() {
   return {
     version: SAVE_VERSION,
-    settings: { quality: 'auto', controls: 'joystick', camera: 'normal', volume: 0.7 },
+    settings: { quality: 'auto', controls: 'joystick', camera: 'normal', volume: 0.7, ghost: 'best', diag: 'off' },
     best: { canyon: 0, city: 0, storm: 0, random: 0 }, stars: { canyon: 0, city: 0, storm: 0, random: 0 }, runs: 0,
     profile: {
       coins: 0, xp: 0, boat: 'zodiac', boats: { zodiac: { ...NO_UPGRADES } },

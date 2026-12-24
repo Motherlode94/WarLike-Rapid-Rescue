@@ -26,6 +26,7 @@ export function createHud() {
       if (last.hull !== hull) { last.hull = hull; const hf = $('hullfill'); hf.style.width = hull + '%'; hf.style.background = hull > 50 ? 'var(--safe)' : hull > 25 ? 'var(--accent)' : 'var(--danger)'; }
       if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').style.opacity = 0; }
     },
+    setGhost(text, ahead) { const g = $('ghostDelta'); if (last.ghost !== text) { last.ghost = text; g.textContent = text; g.hidden = !text; } g.classList.toggle('ahead', !!ahead); },
     setMidTick(frac) { $('progMid').style.left = frac * 100 + '%'; },
   };
 }

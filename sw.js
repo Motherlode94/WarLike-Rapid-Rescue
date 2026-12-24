@@ -1,6 +1,6 @@
 // Service worker : met le jeu en cache pour l'installation PWA et le jeu hors ligne.
 // La liste ASSETS est vérifiée par tests/sim.test.mjs ; changer CACHE à chaque version.
-const CACHE = 'rapid-rescue-0.5.0';
+const CACHE = 'rapid-rescue-0.6.0';
 const ASSETS = [
   './',
   'index.html',
@@ -14,6 +14,7 @@ const ASSETS = [
   'src/boat/boatView.js',
   'src/boat/boats.js',
   'src/boat/cosmetics.js',
+  'src/core/clock.js',
   'src/core/config.js',
   'src/core/game.js',
   'src/core/rng.js',
@@ -22,12 +23,18 @@ const ASSETS = [
   'src/main.js',
   'src/missions/challenges.js',
   'src/missions/mission.js',
+  'src/perf/perf.js',
   'src/physics/collide.js',
   'src/progress/economy.js',
   'src/rendering/camera.js',
   'src/rendering/quality.js',
   'src/rendering/sky.js',
   'src/rendering/stage.js',
+  'src/replay/code.js',
+  'src/replay/ghostView.js',
+  'src/replay/record.js',
+  'src/replay/reference.js',
+  'src/replay/store.js',
   'src/rescue/rescueSim.js',
   'src/rescue/survivorView.js',
   'src/save/profile.js',
@@ -39,6 +46,7 @@ const ASSETS = [
   'src/ui/hud.js',
   'src/ui/journal.js',
   'src/ui/menus.js',
+  'src/ui/replayUI.js',
   'src/water/fx.js',
   'src/water/water.js',
   'src/world/canyonView.js',
