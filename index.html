@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>WarLike — Rapid Rescue</title>
-<meta name="claude:search" content="WarLike Rapid Rescue, version 0.3 d'un jeu de sauvetage nautique en 3D. Le joueur pilote un bateau de secours dans un canyon, récupère des naufragés à bord ou sur des bouées remorquées, évite rochers, troncs et îlots, et les débarque dans les zones sûres. Jeu d'arcade casual en vue à la troisième personne, jouable au clavier, au tactile ou à la manette. Trois niveaux au choix : canyon, ville inondée, archipel en tempête.">
+<meta name="claude:search" content="WarLike Rapid Rescue, version 0.4 d'un jeu de sauvetage nautique en 3D. Le joueur pilote un bateau de secours dans un canyon, récupère des naufragés à bord ou sur des bouées remorquées, évite rochers, troncs et îlots, et les débarque dans les zones sûres. Jeu d'arcade casual en vue à la troisième personne, jouable au clavier, au tactile ou à la manette. Trois niveaux, six bateaux à débloquer et améliorer dans un garage, pièces et grades.">
 <meta name="theme-color" content="#0d1b24">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -113,6 +113,14 @@ button{font:inherit;color:inherit;cursor:pointer}
 .go small{display:block;font-weight:500;font-size:12px;opacity:.75}
 .keys{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;text-align:left;margin:12px auto 0;width:fit-content;font-size:13px;color:var(--muted)}
 .keys b{color:var(--text)}
+.walletBar{display:flex;align-items:center;justify-content:center;gap:8px;margin:2px 0 8px;font-variant-numeric:tabular-nums}
+.coin{width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffe9a0,#f5b301);border:2px solid #b97f00;display:inline-block}
+.sep{width:1px;height:16px;background:var(--line);margin:0 4px}
+.xpbar{width:90px;height:7px;border-radius:4px;background:rgba(255,255,255,.16);overflow:hidden}.xpbar div{height:100%;background:var(--safe);width:0}
+.btns.row2{flex-direction:row}.btns.row2 .go{flex:1}
+.rewards{text-align:left;font-size:13px;margin:8px 0;background:rgba(255,255,255,.05);border-radius:10px;padding:8px 12px}
+.rewards div{display:flex;justify-content:space-between;gap:10px;padding:1px 0;color:var(--muted)}.rewards b{color:var(--text);font-variant-numeric:tabular-nums}
+.rewards .tot{border-top:1px solid var(--line);margin-top:4px;padding-top:5px;color:var(--text);font-weight:700}.rewards .tot b{color:#f5b301}.rewards .xp{color:var(--safe);font-weight:600}
 .levels{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}
 .lvl{position:relative;text-align:left;border:2px solid var(--line);background:rgba(255,255,255,.04);border-radius:14px;padding:10px 12px 10px 46px;min-height:86px}
 .lvl:hover,.lvl:focus-visible{border-color:var(--accent);background:rgba(255,122,26,.12)}
@@ -139,7 +147,8 @@ button{font:inherit;color:inherit;cursor:pointer}
   <div class="card">
     <div class="brand">WarLike Gaming</div>
     <h1>Rapid Rescue</h1>
-    <div class="ver">Version 0.3 — choisissez un niveau</div>
+    <div class="ver">Version 0.4 — choisissez un niveau</div>
+    <div class="walletBar"><span class="coin"></span><b id="mCoins">0</b><span class="sep"></span><b id="mGrade">Mousse</b><div class="xpbar"><div id="mXp"></div></div></div>
     <p>Récupérez les naufragés, déposez-les au poste de secours ou à l'arrivée. Trois places à bord, les suivants sont remorqués sur des bouées.</p>
     <div class="levels" id="levels">
       <button class="lvl" data-level="canyon"><span class="lvlNum">1</span><b>Canyon</b><small>Rapides, rochers et passages étroits</small><span class="lvlBest"></span></button>
@@ -147,7 +156,7 @@ button{font:inherit;color:inherit;cursor:pointer}
       <button class="lvl" data-level="storm"><span class="lvlNum">3</span><b>Archipel en tempête</b><small>Vagues, foudre, requins, tremplins</small><span class="lvlBest"></span></button>
       <button class="lvl rnd" data-level="random"><span class="lvlNum">?</span><b>Parcours aléatoire</b><small>Un canyon différent à chaque partie</small><span class="lvlBest"></span></button>
     </div>
-    <div class="btns"><button class="go alt" id="openSettings">Paramètres</button></div>
+    <div class="btns row2"><button class="go" id="openGarage">Garage</button><button class="go alt" id="openSettings">Paramètres</button></div>
     <div class="keys">
       <b>Z Q S D / flèches</b><span>gaz, frein, direction</span>
       <b>Échap / P</b><span>pause</span>
@@ -196,12 +205,70 @@ button{font:inherit;color:inherit;cursor:pointer}
       <div><small>Coque</small><b id="eHull">100 %</b></div>
       <div><small>Score</small><b id="eScore">0</b></div>
     </div>
+    <div id="eRewards" class="rewards"></div>
     <p id="eInfo"></p>
     <div class="btns">
       <button class="go" id="again">Rejouer ce parcours</button>
       <button class="go alt" id="next">Niveau suivant</button>
       <button class="go alt" id="endQuit">Menu principal</button>
     </div>
+  </div>
+</div>
+
+<style>
+.gar{position:fixed;inset:0;pointer-events:none}
+#garDrag{position:absolute;inset:0;pointer-events:auto;cursor:grab;touch-action:none}
+.garTop{position:absolute;left:10px;top:max(10px,env(safe-area-inset-top));display:flex;gap:8px;align-items:center;pointer-events:auto;flex-wrap:wrap}
+.garTop>*{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 12px;display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+#garBack{font-weight:700}
+#garHint{position:absolute;left:10px;bottom:12px;color:var(--muted);font-size:12px;background:var(--panel);padding:4px 10px;border-radius:999px}
+#garPanel{position:absolute;right:0;top:0;bottom:0;width:min(390px,100%);background:var(--ink);border-left:1px solid var(--line);padding:14px 16px;overflow:auto;pointer-events:auto;touch-action:pan-y;box-shadow:-10px 0 40px rgba(0,0,0,.35)}
+#garTabs{margin-bottom:12px}
+.carousel{display:flex;align-items:center;gap:8px}
+.carousel>div{flex:1;text-align:center;min-width:0}
+.carousel h2{margin:0;font-size:22px}.carousel small{color:var(--muted)}
+.carousel button{width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:transparent;font-size:24px;line-height:1;flex:none}
+.carousel button:hover{border-color:var(--accent)}
+#bDesc{color:var(--muted);text-align:center;margin:6px 0 10px;min-height:2.8em}
+.bar{display:grid;grid-template-columns:104px 1fr;align-items:center;gap:8px;font-size:13px;margin:5px 0}
+.barTrack{position:relative;height:9px;border-radius:5px;background:rgba(255,255,255,.13);overflow:hidden}
+.barFill{height:100%;background:var(--accent);border-radius:5px 0 0 5px}
+.barPlus{position:absolute;top:0;height:100%;background:var(--safe)}
+#bFacts{text-align:center;font-size:13px;color:var(--muted);margin:8px 0 12px}
+#bAction{width:100%}#bAction:disabled,.buy:disabled,.sw:disabled{opacity:.5;cursor:default}
+#bNote{text-align:center;font-size:13px;color:var(--accent);min-height:1.3em;margin:6px 0 0}
+.tabHead{font-weight:700;margin:0 0 8px}.tabNote{color:var(--muted)}
+.upRow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.upInfo{flex:1;min-width:0}.upInfo small{display:block;color:var(--muted);font-size:12px}
+.pips{display:inline-flex;gap:3px;margin-left:8px;vertical-align:middle}.pips i{width:14px;height:6px;border-radius:3px;background:rgba(255,255,255,.18)}.pips i.on{background:var(--safe)}
+.buy{border:0;border-radius:999px;background:var(--accent);color:#1a0d00;font-weight:700;padding:8px 12px;font-size:13px;white-space:nowrap}
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px;margin-bottom:6px}
+.sw{border:2px solid var(--line);background:rgba(255,255,255,.04);border-radius:10px;padding:6px 8px;text-align:left;font-size:13px;display:grid;grid-template-columns:auto 1fr;gap:0 6px;align-items:center}
+.sw i{width:16px;height:16px;border-radius:50%;border:1px solid rgba(255,255,255,.5);grid-row:span 2}
+.sw small{color:var(--muted);font-size:11px;grid-column:2}.sw span{grid-column:2}
+.sw.on{border-color:var(--safe)}.sw.on small{color:var(--safe)}
+@media (orientation:portrait),(max-width:700px){#garPanel{top:auto;left:0;right:0;width:auto;height:54%;border-left:0;border-top:1px solid var(--line);border-radius:16px 16px 0 0}#garHint{display:none}}
+</style>
+<div class="gar" id="garage" hidden>
+  <div id="garDrag"></div>
+  <div class="garTop">
+    <button id="garBack">← Retour</button>
+    <div><span class="coin"></span><b id="gCoins">0</b></div>
+    <div><b id="gGrade">Mousse</b><div class="xpbar"><div id="gXp"></div></div></div>
+  </div>
+  <div id="garHint">Faites glisser pour tourner le bateau</div>
+  <div id="garPanel">
+    <div class="seg" id="garTabs"><button data-tab="boat" class="on">Bateau</button><button data-tab="up">Améliorations</button><button data-tab="look">Apparence</button></div>
+    <div id="tabBoat">
+      <div class="carousel"><button id="prevBoat" aria-label="Bateau précédent">‹</button><div><h2 id="bName"></h2><small id="bIndex"></small></div><button id="nextBoat" aria-label="Bateau suivant">›</button></div>
+      <p id="bDesc"></p>
+      <div id="bStats"></div>
+      <div id="bFacts"></div>
+      <button class="go" id="bAction"></button>
+      <p id="bNote"></p>
+    </div>
+    <div id="tabUp" hidden></div>
+    <div id="tabLook" hidden></div>
   </div>
 </div>
 

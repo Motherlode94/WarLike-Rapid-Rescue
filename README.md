@@ -3,7 +3,7 @@
 Jeu de sauvetage nautique en 3D, autonome et Web-first : pilotez un bateau de secours dans un canyon, récupérez les naufragés (trois à bord, les suivants remorqués sur des bouées), évitez rochers, troncs et îlots, puis débarquez tout le monde dans les zones sûres.
 
 - **Jouer** : https://warlike-rapid-rescue.pages.dev/
-- **Version** : 0.3.0
+- **Version** : 0.4.0
 - **Plateformes** : Android, PC et tablette, à priorité égale (navigateur avec WebGL 2).
 - Indépendant de WarLike Engine. Aucun service payant, aucune étape de build.
 
@@ -22,6 +22,29 @@ Jeu de sauvetage nautique en 3D, autonome et Web-first : pilotez un bateau de se
 - Le poste de secours à mi-parcours débarque tout le monde et répare la coque une fois (+30 %).
 - Étoiles : 1 à partir de 9 sauvés, 2 à partir de 11, 3 pour les 14.
 - « Parcours aléatoire » génère un canyon différent à chaque partie (expérimental).
+
+## Progression, garage et bateaux
+
+Chaque partie rapporte des **pièces de secours** et de l'**expérience**. Les pièces viennent des personnes et animaux sauvés, de la mission réussie, des étoiles, du sauvetage complet, de la navigation sans collision et de la précision (aucune bouée perdue, portes de slalom). L'expérience fait monter en **grade**, de Mousse à Amiral des secours (dix grades).
+
+Il n'y a ni argent réel, ni publicité, ni récompense aléatoire payante. Tout est stocké dans le navigateur : ces valeurs sont modifiables par le joueur et ne sont pas faites pour un classement compétitif (voir [docs/ONLINE-ARCHITECTURE.md](docs/ONLINE-ARCHITECTURE.md)).
+
+Le **garage** montre le bateau en 3D (glisser pour le faire tourner) et propose trois onglets : bateau, améliorations, apparence.
+
+| Bateau | Prix | Grade requis | Points forts | Contreparties |
+| --- | --- | --- | --- | --- |
+| Pneumatique | — | Mousse | Équilibré, tolérant | Rien d'exceptionnel |
+| Vedette de secours | 600 | Matelot | Coque solide, 4 places | Un peu moins vive |
+| Bateau rapide | 900 | Équipier | Le plus rapide, très maniable | Fragile, 2 places, 4 bouées, dérape |
+| Patrouilleur maritime | 1 400 | Sauveteur | Stable, endurant, 8 bouées | Tourne lentement |
+| Sauvetage lourd | 1 800 | Chef de bord | 6 places, 10 bouées, coque la plus épaisse, insensible aux vagues | Le plus lent |
+| Aéroglisseur | 2 200 | Patron | Ignore courants, tourbillons et récifs | Glisse beaucoup, fragile, craint les rafales |
+
+Huit caractéristiques par bateau : vitesse, accélération, maniabilité, tenue de cap (inertie), coque, places, remorquage, stabilité dans les vagues. Un test vérifie qu'aucun bateau n'est meilleur qu'un autre sur tous les points.
+
+**Améliorations**, par bateau : coque (3 niveaux), moteur (3), gouvernail (3), places (2), remorquage (3). Quand il n'y a plus de place à bord ni de bouée libre, il faut débarquer avant de reprendre quelqu'un.
+
+**Apparence**, commune à tous les bateaux : 8 peintures, 5 couleurs de coque, 5 autocollants, 4 équipements (pavillon, gyrophare bleu, projecteur, bouées de pont). Aucun effet sur le jeu.
 
 ## Niveaux
 
@@ -70,12 +93,12 @@ npm run serve        # python3 -m http.server 8080, puis http://localhost:8080
 ## Tests
 
 ```
-npm test                                   # simulation : 15 tests, sans dépendance
+npm test                                   # simulation : 21 tests, sans dépendance
 python3 tests/browser-smoke.py             # navigateur : nécessite Playwright (Python) et Chrome
 ```
 
-- `tests/sim.test.mjs` vérifie le tracé, la génération, la physique du bateau, les collisions, le remorquage, le sauvetage, le score, le cache hors ligne, chacune des vingt mécaniques, et fait terminer 8 parcours aléatoires et les trois niveaux par un pilote automatique (`tests/bot.mjs`).
-- `tests/browser-smoke.py` joue les trois niveaux en entier dans Chrome, contrôle l'absence d'erreur console, la pause, les paramètres, les trois profils graphiques et les commandes tactiles en émulation portrait et paysage.
+- `tests/sim.test.mjs` vérifie le tracé, la génération, la physique du bateau, les collisions, le remorquage, le sauvetage, le score, le cache hors ligne, chacune des vingt mécaniques, les bateaux, l'économie, les achats et les migrations de sauvegarde, et fait terminer 8 parcours aléatoires et les trois niveaux avec chacun des six bateaux par un pilote automatique (`tests/bot.mjs`).
+- `tests/browser-smoke.py` joue les trois niveaux en entier dans Chrome, parcourt le garage (aperçu des six bateaux, achat, amélioration, cosmétiques, rechargement de la page), contrôle l'absence d'erreur console, la pause, les paramètres, les trois profils graphiques et les commandes tactiles en émulation portrait et paysage.
 
 ## Architecture
 
@@ -89,15 +112,16 @@ La simulation est pure (aucun accès au DOM ni à Three.js) et séparée du rend
 | `src/rendering` | Scène Three.js, éclairage, ombres, ciel, caméra, profils graphiques, résolution dynamique |
 | `src/physics` | Collisions du bateau |
 | `src/water` | Shader de l'eau, sillage, éclaboussures, écume |
-| `src/boat` | Pilotage et physique (`boatSim.js`), modèle et animation (`boatView.js`) |
+| `src/boat` | Catalogue des bateaux et améliorations (`boats.js`), cosmétiques, pilotage et physique (`boatSim.js`), modèles 3D (`boatView.js`) |
+| `src/progress` | Monnaie, expérience, grades |
 | `src/rescue` | Naufragés : logique (`rescueSim.js`), personnages et animations (`survivorView.js`) |
 | `src/towing` | Bouées et cordes : dynamique (`towSim.js`), rendu (`towView.js`) |
 | `src/world` | Tracé, génération du parcours, niveaux et mécaniques (`levels.js`, `thingsSim.js`, `thingsView.js`), berges, obstacles, zones sûres |
 | `src/missions` | Objectif, score, étoiles, progression |
 | `src/input` | Clavier, tactile, manette |
-| `src/ui` | HUD et menus |
+| `src/ui` | HUD, menus, garage |
 | `src/audio` | Moteur, eau, effets |
-| `src/save` | Paramètres et records |
+| `src/save` | Profil, achats et migrations (`profile.js`, pur), accès au stockage (`save.js`) |
 | `tests` | Certification automatisée |
 | `prototype/v0.1.html` | Prototype d'origine en un seul fichier, conservé pendant la transition |
 
@@ -105,7 +129,7 @@ La simulation est pure (aucun accès au DOM ni à Three.js) et séparée du rend
 
 Cloudflare Pages sert la racine du dépôt telle quelle (branche `main`, aucune commande de build). `sw.js` met le jeu en cache pour l'installation PWA et le jeu hors ligne ; après tout ajout de fichier ou changement de `VERSION` (`src/core/config.js`), lancer `node tools/gen-sw.mjs` (un test le vérifie).
 
-## Limites connues (v0.3)
+## Limites connues (v0.4)
 
 - **Aucun test sur appareil Android physique.** Les commandes tactiles et les mises en page portrait et paysage ont été vérifiées en émulation dans Chrome uniquement.
 - **Fréquence d'images non mesurée sur appareils de référence.** Les tests tournent en rendu logiciel, ce qui ne dit rien des 30/60 images par seconde visées. La résolution dynamique et la baisse automatique de profil sont en place mais restent à calibrer sur du matériel réel.
@@ -117,6 +141,8 @@ Cloudflare Pages sert la racine du dépôt telle quelle (branche `main`, aucune 
 - **Parcours aléatoire** : fait varier le tracé, la largeur, les obstacles et la lumière du canyon ; il n'utilise pas encore les mécaniques des niveaux 2 et 3.
 - **Équilibrage des niveaux 2 et 3** : réglé avec le pilote automatique, pas encore par des joueurs. Les voitures à la dérive peuvent traverser une épave fixe.
 - **Commandes tactiles** : trois modes, sans repositionnement ni redimensionnement des boutons.
+- **Équilibrage de l'économie et des bateaux** : prix, gains et caractéristiques sont une première proposition, validée seulement par le pilote automatique (une partie correcte rapporte environ 150 à 250 pièces).
+- **Mesures de performance** : images par seconde, mémoire et coût séparé de la simulation et du rendu ne sont pas encore instrumentés.
 - **Sauvegarde** : stockage local du navigateur ; dans un cadre isolé ou en navigation privée, le jeu fonctionne mais ne conserve rien.
 
 Feuille de route : voir [ROADMAP.md](ROADMAP.md).

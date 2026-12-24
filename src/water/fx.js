@@ -78,7 +78,8 @@ export function createFx(scene) {
         for (const side of [-1, 1]) {
           const p = puffs[puffI++ % puffs.length];
           p.life = p.max = 0.9 + sp * 0.03; p.m.visible = true;
-          p.m.position.set(boat.x - fx_ * 3 + rx * side * 0.7, 0.14, boat.z - fz * 3 + rz * side * 0.7);
+          const st = boat.spec ? boat.spec.stern : 3;
+          p.m.position.set(boat.x - fx_ * st + rx * side * 0.7, 0.14, boat.z - fz * st + rz * side * 0.7);
           p.vx = rx * side * (0.8 + sp * 0.07); p.vz = rz * side * (0.8 + sp * 0.07); p.s0 = 0.8 + sp * 0.04;
         }
       }

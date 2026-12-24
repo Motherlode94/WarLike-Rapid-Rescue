@@ -10,6 +10,10 @@ import { stepTow } from '../src/towing/towSim.js';
 import { runBot } from './bot.mjs';
 import { LEVELS, LEVEL_ORDER } from '../src/world/levels.js';
 import { stepThings } from '../src/world/thingsSim.js';
+import { BOATS, BOAT_ORDER, UPGRADES, boatStats, statBars, upgradeCost } from '../src/boat/boats.js';
+import { COSMETICS } from '../src/boat/cosmetics.js';
+import { GRADES, gradeFor, computeRewards } from '../src/progress/economy.js';
+import { defaultSave, migrate, loadout, buyBoat, selectBoat, buyUpgrade, chooseCosmetic, applyRewards, SAVE_VERSION } from '../src/save/profile.js';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { VERSION } from '../src/core/config.js';
 
@@ -242,5 +246,89 @@ test('certification : le pilote automatique termine les trois niveaux', () => {
     console.log(`  ${id} : ${sim.state}, sauvés ${r.saved}/${r.total}, coque ${r.hull} %, ${sim.time.toFixed(0)} s, bonus ${r.bonus}, chocs ${log.hits}, perdus ${log.lost}`);
     assert.equal(sim.state, 'done', `${id} : non terminé (${sim.state}, z=${sim.boat.z.toFixed(0)})`);
     assert.ok(r.saved >= 5, `${id} : seulement ${r.saved} sauvés`);
+  }
+});
+
+// ---------- v0.4 : bateaux, économie, progression ----------
+const topSpeed = id => { const sim = createSim(94, 'canyon', { boat: id }); sim.colliders.length = 0; sim.survivors.length = 0; sim.world.things.length = 0;
+  let v = 0; for (let i = 0; i < 60 * 9; i++) { sim.boat.x = sim.track.cx(-300); sim.boat.z = -300; stepSim(sim, { thr: 1, steer: 0 }, 1 / 60); v = sim.boat.vf; } return v; };
+
+test('bateaux : six bateaux à compromis, aucun ne domine', () => {
+  assert.equal(BOAT_ORDER.length, 6);
+  const keys = ['top', 'accel', 'turn', 'grip', 'hull', 'seats', 'tow', 'stab'];
+  for (const a of BOAT_ORDER) for (const b of BOAT_ORDER) {
+    if (a === b) continue;
+    assert.ok(keys.some(k => BOATS[a][k] > BOATS[b][k]), `${a} est dominé par ${b}`);
+  }
+  assert.ok(topSpeed('rapide') > topSpeed('zodiac') + 4 && topSpeed('lourd') < topSpeed('zodiac') - 2, 'les vitesses maximales doivent différer');
+  assert.ok(Math.abs(topSpeed('zodiac') - BOATS.zodiac.top) < 1.5);
+  for (const id of BOAT_ORDER) for (const [, v] of statBars(boatStats(id, { hull: 3, engine: 3, rudder: 3, seats: 2, tow: 3 }))) assert.ok(v > 0 && v <= 1);
+});
+
+test('bateaux : coque, places, remorquage et aéroglisseur ont un effet en jeu', () => {
+  const crash = id => { const sim = createSim(94, 'canyon', { boat: id }); const o = sim.world.circles[0]; sim.boat.x = o.x; sim.boat.z = o.z + o.r + 4; sim.boat.h = 0; sim.boat.vz = -20;
+    for (let i = 0; i < 30; i++) stepSim(sim, { thr: 0, steer: 0 }, 1 / 60); return 100 - sim.boat.hull; };
+  assert.ok(crash('lourd') < crash('zodiac') * 0.6 && crash('rapide') > crash('zodiac') * 1.2, 'la résistance de coque doit compter');
+
+  const sim = createSim(94, 'canyon', { boat: 'rapide' }); sim.colliders.length = 0; let full = false;
+  assert.equal(sim.seats.length, 2);
+  for (const s of sim.survivors.slice(0, 9)) { sim.boat.x = s.x; sim.boat.z = s.z + 2; sim.boat.vx = sim.boat.vz = 0; stepSim(sim, { thr: 0, steer: 0 }, 1 / 60); if (sim.events.some(e => e.type === 'full')) full = true; }
+  assert.equal(counts(sim).aboard, 2); assert.equal(sim.chain.length, BOATS.rapide.tow); assert.ok(full, 'le bateau complet doit le signaler');
+  assert.equal(createSim(94, 'canyon', { boat: 'lourd', upgrades: { seats: 2, tow: 3 } }).seats.length, 8);
+
+  const drift = id => { const s2 = createSim(94, 'canyon', { boat: id }); s2.colliders.length = 0; s2.boat.z = -300; s2.boat.x = s2.track.cx(-300); const z0 = s2.boat.z; for (let i = 0; i < 60; i++) stepSim(s2, { thr: 0, steer: 0 }, 1 / 60); return z0 - s2.boat.z; };
+  assert.ok(drift('zodiac') > 1.5 && Math.abs(drift('hover')) < 0.2, "l'aéroglisseur ne doit pas être emporté par le courant");
+  const st = createSim(LEVELS.storm.seed, 'storm', { boat: 'hover' }), ra = st.world.things.find(t => t.type === 'ramp'), reef = ra.reef[Math.floor(ra.reef.length / 2)];
+  st.boat.x = reef.x; st.boat.z = reef.z + 5; st.boat.h = 0; st.boat.vx = 0; st.boat.vz = -8; let hits = 0;
+  for (let i = 0; i < 90; i++) { stepSim(st, { thr: 0.5, steer: 0 }, 1 / 60); hits += st.events.filter(e => e.type === 'hit' || e.type === 'bump').length; }
+  assert.ok(st.boat.z < reef.z - 2 && hits === 0, "l'aéroglisseur doit passer au-dessus des récifs");
+});
+
+test('économie : récompenses détaillées, expérience et grades', () => {
+  const sim = createSim(); sim.state = 'done'; sim.saved = 14; sim.dogs = 1; sim.stats.towed = 4; sim.stats.gates = 3;
+  const r = computeResult(sim), rw = computeRewards(r, sim), by = Object.fromEntries(rw.lines.map(l => [l.label.split(' :')[0].replace(/^\d+ /, ''), l.coins]));
+  assert.equal(rw.coins, rw.lines.reduce((a, l) => a + l.coins, 0));
+  assert.equal(rw.coins, 140 + 25 + 50 + 90 + 100 + 60 + 30 + 15);
+  assert.ok(rw.xp > 0 && by['Sauvetage complet'] === 100);
+  sim.stats.hits = 2; assert.ok(!computeRewards(r, sim).lines.some(l => l.label.includes('sans collision')));
+  sim.state = 'sunk'; const lost = computeRewards(computeResult(sim), sim); assert.ok(lost.coins > 0 && lost.coins < rw.coins && !lost.lines.some(l => l.label.includes('Mission')));
+  assert.equal(GRADES.length, 10); assert.equal(gradeFor(0).index, 0); assert.equal(gradeFor(199).index, 0); assert.equal(gradeFor(200).name, 'Matelot');
+  assert.equal(gradeFor(1e9).index, 9); assert.equal(gradeFor(1e9).progress, 1); assert.ok(gradeFor(350).progress > 0.4 && gradeFor(350).progress < 0.6);
+});
+
+test('garage : achats, grade requis, améliorations, cosmétiques', () => {
+  const s = defaultSave();
+  assert.equal(buyBoat(s, 'vedette').reason, 'grade insuffisant');
+  s.profile.xp = 250; assert.equal(buyBoat(s, 'vedette').reason, 'pièces insuffisantes');
+  s.profile.coins = 700; assert.ok(buyBoat(s, 'vedette').ok); assert.equal(s.profile.coins, 100); assert.equal(s.profile.boat, 'vedette');
+  assert.equal(buyBoat(s, 'vedette').reason, 'déjà possédé'); assert.equal(selectBoat(s, 'hover').ok, false); assert.ok(selectBoat(s, 'zodiac').ok);
+  s.profile.coins = 5000; let spent = 0;
+  for (const k in UPGRADES) for (let l = 0; l < UPGRADES[k].max; l++) { spent += upgradeCost('zodiac', k, l); assert.ok(buyUpgrade(s, 'zodiac', k).ok); }
+  assert.equal(s.profile.coins, 5000 - spent); assert.equal(buyUpgrade(s, 'zodiac', 'hull').reason, 'niveau maximal'); assert.equal(buyUpgrade(s, 'hover', 'hull').ok, false);
+  const st = boatStats('zodiac', loadout(s).upgrades); assert.equal(st.seats, 5); assert.equal(st.tow, 12); assert.ok(st.hull > 1.3 && st.top > 28 && st.turn > 2.1);
+  s.profile.coins = 50; assert.equal(chooseCosmetic(s, 'paint', 'red').reason, 'pièces insuffisantes');
+  s.profile.coins = 100; assert.ok(chooseCosmetic(s, 'paint', 'red').ok); assert.equal(s.profile.coins, 20); assert.ok(chooseCosmetic(s, 'paint', 'orange').ok); assert.ok(chooseCosmetic(s, 'paint', 'red').ok); assert.equal(s.profile.coins, 20);
+  for (const slot in COSMETICS) assert.ok(Object.values(COSMETICS[slot].items).some(i => i.price === 0));
+  const up = applyRewards(s, { coins: 30, xp: 300 }, { saved: 5, dogs: 1 }); assert.equal(s.profile.coins, 50); assert.equal(up.gradeUp, 'Équipier'); assert.equal(s.profile.totals.saved, 5);
+});
+
+test('sauvegarde : migration des versions 0.1 à 0.3 et résistance aux données abîmées', () => {
+  const v2 = migrate({ settings: { quality: 'low', volume: 0.2 }, best: { classic: 1316, random: 900 }, runs: 7 });
+  assert.equal(v2.version, SAVE_VERSION); assert.equal(v2.best.canyon, 1316); assert.equal(v2.best.random, 900); assert.equal(v2.best.classic, undefined);
+  assert.equal(v2.settings.quality, 'low'); assert.equal(v2.settings.controls, 'joystick'); assert.equal(v2.runs, 7); assert.equal(v2.profile.boat, 'zodiac');
+  const v3 = migrate({ best: { canyon: 10, city: 20, storm: 30 }, stars: { city: 2 } }); assert.equal(v3.stars.city, 2); assert.equal(v3.best.storm, 30); assert.equal(v3.profile.coins, 0);
+  const bad = migrate({ profile: { coins: -50, xp: 'abc', boat: 'sous-marin', boats: { hover: { hull: 99, engine: -3 }, faux: {} }, cosmetics: { paint: 'pink' }, owned: { paint: ['inexistant'] } } });
+  assert.equal(bad.profile.coins, 0); assert.equal(bad.profile.xp, 0); assert.equal(bad.profile.boat, 'zodiac'); assert.equal(bad.profile.boats.hover.hull, 3); assert.equal(bad.profile.boats.hover.engine, 0);
+  assert.equal(bad.profile.boats.faux, undefined); assert.equal(bad.profile.cosmetics.paint, 'orange'); assert.ok(bad.profile.boats.zodiac);
+  for (const junk of [null, 42, 'x', []]) assert.equal(migrate(junk).profile.boat, 'zodiac');
+  const round = migrate(JSON.parse(JSON.stringify(v2))); assert.deepEqual(round, v2);
+});
+
+test('certification : les trois niveaux sont terminés avec chacun des six bateaux', () => {
+  for (const id of LEVEL_ORDER) for (const boat of BOAT_ORDER) {
+    const sim = createSim(LEVELS[id].seed, id, { boat }), log = runBot(sim, stepSim), r = computeResult(sim), rw = computeRewards(r, sim);
+    console.log(`  ${id} / ${boat} : ${sim.state}, sauvés ${r.saved}/${r.total}, coque ${r.hull} %, ${sim.time.toFixed(0)} s, ${rw.coins} pièces, chocs ${sim.stats.hits}`);
+    assert.equal(sim.state, 'done', `${id} / ${boat} : non terminé (${sim.state}, z=${sim.boat.z.toFixed(0)})`);
+    assert.ok(r.saved >= 3, `${id} / ${boat} : seulement ${r.saved} sauvés`);
   }
 });

@@ -26,20 +26,35 @@ Un seul fichier HTML : bateau pilotable, canyon, naufragés, bouées remorquées
 - Thèmes de décor (ville, archipel), ambiances lumineuses (couvert, orage), pluie.
 - 15 tests de simulation ; les trois niveaux sont terminés par le pilote automatique, sous Node et dans Chrome.
 
-## À valider avant de considérer la v0.2 et la v0.3 comme certifiées
+## v0.4 — progression et garage (publié)
+
+| Lot | Contenu | État |
+| --- | --- | --- |
+| RR.11 Monnaie et progression | Pièces de secours (personnes, animaux, mission, étoiles, sauvetage complet, sans collision, précision), expérience, dix grades | Fait. Médailles et défis comme sources de pièces : v0.5 |
+| RR.12 Garage et bateaux | Garage avec aperçu 3D, six bateaux à compromis, huit caractéristiques, cinq améliorations, peintures, coques, autocollants, équipements | Fait. Modèles 3D simples |
+| Sauvegarde | Profil versionné, migration depuis les v0.1 à v0.3, données abîmées tolérées | Fait, testé |
+| Certification | Trois niveaux × six bateaux terminés par le pilote automatique ; garage et persistance testés dans Chrome | Fait en émulation. **Appareils physiques : à faire** |
+| RR.21 Comptes et classements | Étude d'architecture dans `docs/ONLINE-ARCHITECTURE.md` | Étude seule, rien de créé |
+
+## À valider avant de considérer les versions 0.2 à 0.4 comme certifiées
 
 1. Essai sur au moins deux téléphones Android réels (un milieu de gamme, un entrée de gamme) : commandes, lisibilité, 30 images par seconde minimum.
 2. Installation PWA et lancement hors ligne sur Android.
 3. Essai avec une manette.
 4. Calibrage des profils graphiques d'après les mesures.
 
-## v0.4 — pistes
+## Suite prévue
 
-- Carburant et ravitaillement (RES.10 d'origine).
-- Météo, courants variables, vagues plus fortes (RES.11).
-- Équilibrage des niveaux 2 et 3 par des joueurs.
-- Modes contre-la-montre et survie.
-- Commandes tactiles repositionnables, retour haptique réglable.
-- Écume réactive au bateau, reflets de la scène en profil élevé.
-- Boutique et amélioration des bateaux (RES.12), une fois la boucle de jeu stabilisée.
-- Coopération (RES.14) : à étudier, sans service payant.
+| Version | Lot | Contenu |
+| --- | --- | --- |
+| 0.5 | RR.13 Missions et rejouabilité | Médailles par niveau, objectifs secondaires, défis sans collision et chronométrés, sauvetage intégral, parcours du jour déterministe, trois missions quotidiennes facultatives, objectifs hebdomadaires, carnet de collection, historique des records. Aucune pénalité pour un jour manqué |
+| 0.6 | RR.20 Replays et partage | Pas de temps fixe, enregistrement des commandes, rejeu déterministe, fantôme du meilleur passage, codes de parcours, carte de résultat exportable. Sans serveur |
+| 0.6 | Certification | Mesure des images par seconde, de la mémoire, et du coût séparé simulation / rendu ; écran de diagnostic |
+| 0.7 | RR.18 Modes de jeu | Contre-la-montre, survie, sauvetage intégral, parcours infini, puis exploration libre, missions d'urgence, campagne |
+| 0.7+ | RR.19 Simulation aquatique | Courants variables, vagues plus fortes, météo changeante, réactions des passagers, en gardant les profils graphiques modestes |
+| 0.8+ | RR.14 à RR.17 Environnements | Arctique (icebergs dérivants, glace à briser, brouillard), Jungle (cascades, lianes, rapides), Port industriel (cargos en manœuvre, conteneurs flottants, grues), Naufrage (évacuation massive, coque qui s'incline, canots). Chaque niveau apporte ses mécaniques |
+| plus tard | RR.21 Comptes et classements | Après décision du propriétaire : voir `docs/ONLINE-ARCHITECTURE.md` |
+| plus tard | RR.22 Coopération | Deux à quatre bateaux, WebRTC avec hôte joueur (Android et tablette étudiés comme hôtes au même titre que le PC), reconnexion, mise en veille du navigateur mobile |
+| plus tard | RR.23 Équipes de secours | Équipes, blasons, objectifs collectifs, événements saisonniers, messages prédéfinis |
+
+Contraintes permanentes : jeu Web autonome, aucune dépendance à WarLike Engine, Android, PC et tablette à priorité égale, Three.js local, architecture modulaire, infrastructure gratuite, aucun service ni serveur sans autorisation, les niveaux existants sont préservés.

@@ -5,7 +5,7 @@ import { CFG } from '../core/config.js';
 const cyc = (T, th) => (T + th.phase) % (th.on + th.off) < th.on;
 
 function hurt(sim, dmg, type, th) {
-  const b = sim.boat; b.hull = Math.max(0, b.hull - dmg);
+  const b = sim.boat; dmg /= b.spec.hull; b.hull = Math.max(0, b.hull - dmg);
   sim.events.push({ type, x: th.x, z: th.z, damage: dmg, hit: true });
 }
 // Fait lâcher prise aux survivants remorqués situés dans un rayon donné.
@@ -20,6 +20,7 @@ function knock(sim, x, z, rad) {
 
 export function stepThings(sim, dt) {
   const b = sim.boat, T = sim.time, track = sim.track, ev = sim.events;
+  const sway = 1.5 - b.spec.stab;                          // sensibilité aux vagues, remous et rafales (1 pour le pneumatique)
   for (const th of sim.world.things) {
     const dx = b.x - th.x, dz = b.z - th.z, d = Math.hypot(dx, dz);
     switch (th.type) {
@@ -40,8 +41,8 @@ export function stepThings(sim, dt) {
         break;
       }
       case 'whirl':
-        if (d < th.r && d > 0.5 && b.air <= 0) {           // aspire vers le centre et fait tourner
-          const k = 1 - d / th.r, pull = 9 * k, sw = 7 * k;
+        if (d < th.r && d > 0.5 && b.air <= 0 && !b.spec.hover) {   // aspire vers le centre et fait tourner
+          const k = (1 - d / th.r) * sway, pull = 9 * k, sw = 7 * k;
           b.vx += (-dx / d * pull - dz / d * sw) * dt; b.vz += (-dz / d * pull + dx / d * sw) * dt;
           b.h += 0.5 * k * dt;
         }
@@ -80,19 +81,19 @@ export function stepThings(sim, dt) {
         break;
       case 'slalom':
         if (th.state === 0 && b.prevZ > th.z && b.z <= th.z) {
-          if (Math.abs(b.x - th.x) < th.half) { th.state = 1; sim.combo++; sim.bonus += 40 * sim.combo; }
+          if (Math.abs(b.x - th.x) < th.half) { th.state = 1; sim.combo++; sim.bonus += 40 * sim.combo; sim.stats.gates++; }
           else { th.state = -1; sim.combo = 0; }
           ev.push({ type: 'slalom', ok: th.state === 1, combo: sim.combo });
         }
         break;
       case 'gust':
         th.inside = b.z < th.z0 && b.z > th.z1;
-        if (th.inside && b.air <= 0) b.vx += th.dir * 6.5 * (0.6 + 0.4 * Math.sin(T * 2)) * dt;
+        if (th.inside && b.air <= 0) b.vx += th.dir * 6.5 * (b.spec.hover ? 2 : sway) * (0.6 + 0.4 * Math.sin(T * 2)) * dt;
         break;
       case 'ramp':
         if (b.air <= 0 && d < 2.9 && b.vf > 11 && Math.abs(Math.atan2(Math.sin(b.h - th.h), Math.cos(b.h - th.h))) < 0.75) {
           b.air = b.airT = 1.15; for (const s of sim.chain) s.air = 1.3;
-          ev.push({ type: 'jump', x: th.x, z: th.z });
+          sim.stats.jumps++; ev.push({ type: 'jump', x: th.x, z: th.z });
         }
         break;
     }
@@ -105,8 +106,9 @@ export function stepThings(sim, dt) {
       if (!w.hit && w.z >= b.z - 1) {
         w.hit = true;
         if (b.air <= 0) {                                  // prise de face et à bonne vitesse, la vague se franchit
-          const align = Math.max(0, Math.cos(b.h)) * Math.min(1, Math.max(0, b.vf) / 14), push = 11 * (1 - 0.75 * align);
+          const align = Math.max(0, Math.cos(b.h)) * Math.min(1, Math.max(0, b.vf) / 14), push = 11 * (1 - 0.75 * align) * sway;
           b.vz += push; b.lift = 1; for (const s of sim.chain) s.vz += 5;
+          if (push < 5) sim.stats.waves++;
           ev.push({ type: 'wave', clean: push < 5, x: b.x, z: b.z });
         }
       }

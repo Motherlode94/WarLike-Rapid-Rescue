@@ -1,6 +1,6 @@
 // Service worker : met le jeu en cache pour l'installation PWA et le jeu hors ligne.
 // La liste ASSETS est vérifiée par tests/sim.test.mjs ; changer CACHE à chaque version.
-const CACHE = 'rapid-rescue-0.3.0';
+const CACHE = 'rapid-rescue-0.4.0';
 const ASSETS = [
   './',
   'index.html',
@@ -12,6 +12,8 @@ const ASSETS = [
   'src/audio/audio.js',
   'src/boat/boatSim.js',
   'src/boat/boatView.js',
+  'src/boat/boats.js',
+  'src/boat/cosmetics.js',
   'src/core/config.js',
   'src/core/game.js',
   'src/core/rng.js',
@@ -20,16 +22,19 @@ const ASSETS = [
   'src/main.js',
   'src/missions/mission.js',
   'src/physics/collide.js',
+  'src/progress/economy.js',
   'src/rendering/camera.js',
   'src/rendering/quality.js',
   'src/rendering/sky.js',
   'src/rendering/stage.js',
   'src/rescue/rescueSim.js',
   'src/rescue/survivorView.js',
+  'src/save/profile.js',
   'src/save/save.js',
   'src/three.js',
   'src/towing/towSim.js',
   'src/towing/towView.js',
+  'src/ui/garage.js',
   'src/ui/hud.js',
   'src/ui/menus.js',
   'src/water/fx.js',

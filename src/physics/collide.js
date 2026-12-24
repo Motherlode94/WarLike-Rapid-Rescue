@@ -4,7 +4,7 @@ import { CFG } from '../core/config.js';
 
 function hit(b, impact, events, scale) {
   if (impact > 4.5 && b.hitCd <= 0) {
-    const dmg = (impact - 3.5) * scale;
+    const dmg = (impact - 3.5) * scale / b.spec.hull;
     b.hull = Math.max(0, b.hull - dmg); b.hitCd = 0.5;
     events.push({ type: 'hit', force: impact, damage: dmg, x: b.x, z: b.z });
   } else if (impact > 1.5 && b.hitCd <= 0) {
@@ -27,8 +27,8 @@ export function collideBoat(b, track, circles, events) {
     }
   }
   for (const o of circles) {
-    if (o.low && b.air > 0) continue;                    // en plein saut, le bateau passe au-dessus des récifs
-    const dx = b.x - o.x, dz = b.z - o.z, min = o.r + CFG.BOAT_R;
+    if (o.low && (b.air > 0 || b.spec.hover)) continue;                    // en plein saut, le bateau passe au-dessus des récifs
+    const dx = b.x - o.x, dz = b.z - o.z, min = o.r + b.spec.radius;
     if (Math.abs(dx) > min || Math.abs(dz) > min) continue;
     const dist = Math.hypot(dx, dz);
     if (dist >= min || dist < 1e-4) continue;

@@ -2,7 +2,6 @@
 // écluses, tourbillons, geysers, câbles, voitures, objets, slalom, rafales, foudre,
 // tremplins, requins, vagues, pluie.
 import * as THREE from '../three.js';
-import { SEATS_LOCAL } from '../boat/boatView.js';
 
 const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.8, ...o });
 const glow = (color, opacity = 1) => new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity >= 1, side: THREE.DoubleSide });
@@ -56,7 +55,11 @@ export function buildThings(sim, boatView, fx, quality) {
         break;
       }
       case 'gate': {
-        for (const s of [-1, 1]) { const len = th.w + 3 - th.half; add(new THREE.BoxGeometry(len, 3.4, 1.6), concrete, th.x + s * (th.half + len / 2), 1.2, th.z); add(new THREE.BoxGeometry(1.6, 5.5, 2), concrete, th.x + s * (th.half + 0.8), 2.2, th.z); }
+        for (const s of [-1, 1]) {                         // murs en entonnoir, puis montant de porte
+          const dx = th.w + 3 - th.half, len = Math.hypot(dx, dx * th.slope);
+          const wall = add(new THREE.BoxGeometry(len, 3.4, 1.6), concrete, th.x + s * (th.half + dx / 2), 1.2, th.z + dx * th.slope / 2); wall.rotation.y = -s * Math.atan(th.slope);
+          add(new THREE.BoxGeometry(1.6, 5.5, 2), concrete, th.x + s * (th.half + 0.8), 2.2, th.z);
+        }
         const leaves = [-1, 1].map(s => add(new THREE.BoxGeometry(th.half, 2.6, 0.5), std(0xd9a441, { metalness: 0.3 }), th.x + s * th.half / 2, 1.1, th.z));
         const lamps = [-1, 1].map(s => add(new THREE.SphereGeometry(0.35, 8, 6), new THREE.MeshBasicMaterial({ color: 0x3ddc84 }), th.x + s * (th.half + 0.8), 5.3, th.z));
         let k = 0;
@@ -120,7 +123,7 @@ export function buildThings(sim, boatView, fx, quality) {
         else { add(new THREE.BoxGeometry(1.5, 0.3, 1.5), wood, 0, 0.1, 0, body); const d = dogMesh(); d.position.y = 0.25; body.add(d); body.userData.dog = d; }
         updaters.push(t => {
           g.visible = !th.taken;
-          if (th.taken) { if (th.type === 'dog' && !th.shown) { th.shown = true; const d = dogMesh(); d.position.set((dogsShown++ ? 0.4 : -0.4), 0.55, -2.55); d.userData.onBoat = true; boatView.group.add(d); onBoat.push(d); } return; }
+          if (th.taken) { if (th.type === 'dog' && !th.shown) { th.shown = true; const d = dogMesh(); d.position.set((dogsShown++ ? 0.4 : -0.4), 0.55, boatView.bowZ); d.userData.onBoat = true; boatView.group.add(d); onBoat.push(d); } return; }
           body.position.y = Math.sin(t * 2 + th.x) * 0.1; if (th.type !== 'dog') body.rotation.y = t * 1.2; else body.userData.dog.userData.tail.rotation.z = Math.sin(t * 14) * 0.6;
         });
         break;
@@ -211,7 +214,6 @@ export function buildThings(sim, boatView, fx, quality) {
       }
     },
     dispose() { for (const d of onBoat) boatView.group.remove(d); },
-    seats: SEATS_LOCAL.length,
   };
 }
 

@@ -10,7 +10,7 @@ export function makeSurvivors(world) {
 }
 
 export function stepPickup(sim, dt) {
-  const b = sim.boat;
+  const b = sim.boat; if (sim.fullCd > 0) sim.fullCd -= dt;
   for (const s of sim.survivors) {
     if (s.anim < 1) s.anim = Math.min(1, s.anim + dt / 0.55);
     if (s.state !== 'water') continue;
@@ -28,12 +28,16 @@ export function stepPickup(sim, dt) {
       if (s.prog < 1) continue;
     } else if (dist > CFG.PICKUP_R) continue;
     const seat = sim.seats.indexOf(null);
+    if (seat < 0 && sim.chain.length >= b.spec.tow) {       // plus de place à bord ni de bouée disponible
+      if (!(sim.fullCd > 0)) { sim.fullCd = 4; sim.events.push({ type: 'full' }); }
+      continue;
+    }
     s.fromX = s.x; s.fromZ = s.z;
     if (seat >= 0) {
       s.state = 'aboard'; s.seat = seat; s.anim = 0; sim.seats[seat] = s;
       sim.events.push({ type: 'pickup', id: s.id, towed: false });
     } else {
-      s.state = 'towed'; s.vx = b.vx * 0.5; s.vz = b.vz * 0.5; sim.chain.push(s);
+      s.state = 'towed'; s.vx = b.vx * 0.5; s.vz = b.vz * 0.5; sim.chain.push(s); sim.stats.towed++;
       sim.events.push({ type: 'pickup', id: s.id, towed: true });
     }
   }

@@ -16,7 +16,7 @@ export function createTowView(scene) {
     update(sim, boatView) {
       const pos = geo.attributes.position; let n = 0;
       if (!sim.chain.length) { geo.setDrawRange(0, 0); return; }
-      boatView.group.localToWorld(stern.set(0, 0.75, 3.0));
+      boatView.sternWorld(stern);
       let px = stern.x, py = stern.y, pz = stern.z;
       pos.setXYZ(n++, px, py, pz);
       for (const s of sim.chain) {

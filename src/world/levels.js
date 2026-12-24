@@ -56,9 +56,11 @@ export function realizeLevel(level, track, plan, r, circles, survivors) {
         things.push({ type: 'roof', x, z, survivor: p.survivor, yaw: r() * 0.6 - 0.3 }); break;
       }
       case 'gate': {                                     // 3. écluse qui s'ouvre et se ferme
-        const half = 4.6, sides = [];
-        for (const s of [-1, 1]) for (let k = 0; half + 1.3 + k * 2.3 < w + 1.2; k++) { const o = { x: c + s * (half + 1.3 + k * 2.3), z, r: 1.3 }; circles.push(o); sides.push(o); }
-        things.push({ type: 'gate', z, x: c, w, half, cycle: 7, open: 4.4, phase: p.phase, closed: false, warn: false,
+        // Les murs forment un entonnoir vers l'amont : le courant fait glisser le bateau vers
+        // l'ouverture au lieu de le plaquer dans un angle.
+        const half = 4.6, slope = 0.8;
+        for (const s of [-1, 1]) for (let k = 0; half + 1.3 + k * 2.3 < w + 1.2; k++) circles.push({ x: c + s * (half + 1.3 + k * 2.3), z: z + (1.3 + k * 2.3) * slope, r: 1.3 });
+        things.push({ type: 'gate', z, x: c, w, half, slope, cycle: 7, open: 4.4, phase: p.phase, closed: false, warn: false,
                       dyn: [-3.3, -1.1, 1.1, 3.3].map(o => dynCircle(c + o, z, 1.3)) }); break;
       }
       case 'whirl': things.push({ type: 'whirl', x: c + (r() - 0.5) * w * 0.6, z, r: 9 }); break;                                     // 4. tourbillon
@@ -71,8 +73,9 @@ export function realizeLevel(level, track, plan, r, circles, survivors) {
       case 'bolt': things.push({ type: 'bolt', x: c + (r() - 0.5) * w * 1.2, z, r: 5, cycle: 6, phase: p.phase, warn: 0, ph: 0, flash: 0 }); break;   // 13. foudre
       case 'ramp': {                                     // 14. tremplin et barrière de récif
         const zr = z - 9, cr = cx(zr), wr = hw(zr), side = r() < 0.5 ? -1 : 1, reef = [];
-        for (let x = -wr; x <= wr; x += 2.3) if (side * x < wr - 7.5) { const o = { x: cr + x, z: zr, r: 1.3, low: true }; circles.push(o); reef.push(o); }
-        things.push({ type: 'ramp', x: c, z, h: Math.atan(dcx(z)), reef, gapSide: side }); break;
+        // Récif en biais : le courant ramène vers le passage latéral un bateau qui a manqué le saut.
+        for (let x = -wr; x <= wr; x += 2.3) if (side * x < wr - 7.5) { const o = { x: cr + x, z: zr + (wr - 7.5 - side * x) * 0.3, r: 1.3, low: true }; circles.push(o); reef.push(o); }
+        things.push({ type: 'ramp', x: c, z, h: Math.atan(dcx(z)), reef, gapSide: side, gapX: cr + side * (wr - 3.2), reefZ: zr }); break;
       }
       case 'shark': things.push({ type: 'shark', z, amp: w - 4.5, speed: 0.8, phase: p.phase, c: dynCircle(c, z, 1.4), vx: 1 }); break;   // 15. requin en patrouille
       case 'fog': things.push({ type: 'fog', z0: z + p.len / 2, z1: z - p.len / 2 }); break;                                           // 16. banc de brume

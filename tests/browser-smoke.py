@@ -56,7 +56,32 @@ async def main():
         await page.screenshot(path=f'{OUT}/pc-end.jpg', type='jpeg', quality=80)
         print('partie PC :', res)
         assert res['state'] == 'end' and res['sim'] == 'done', 'la partie automatique ne se termine pas'
-        # niveaux 2 et 3 : partie complète au pilote automatique, captures des mécaniques
+        coins = await page.evaluate("__rr.save.profile.coins"); rewards = await page.evaluate("document.getElementById('eRewards').children.length")
+        print('récompenses :', coins, 'pièces,', rewards, 'lignes'); assert coins > 0 and rewards >= 3, 'récompenses de fin de partie absentes'
+        # garage : aperçu des six bateaux, achat, amélioration, cosmétique, puis partie avec le nouveau bateau
+        await page.evaluate("__rr.save.profile.coins = 9000; __rr.save.profile.xp = 6000; __rr.quit(); __rr.timeScale = 1")
+        await page.click('#openGarage'); await page.wait_for_timeout(900)
+        for i, boat in enumerate(['zodiac', 'vedette', 'rapide', 'patrol', 'lourd', 'hover']):
+            assert await page.evaluate("__rr.garage.viewing") == boat, f'garage : {boat} attendu'
+            await page.wait_for_timeout(500); await page.screenshot(path=f'{OUT}/garage-{i}-{boat}.jpg', type='jpeg', quality=85)
+            if boat != 'hover': await page.click('#nextBoat')
+        await page.click('#bAction'); await page.wait_for_timeout(300)
+        assert await page.evaluate("__rr.save.profile.boat === 'hover' && __rr.save.profile.coins === 9000 - 2200"), "achat de l'aéroglisseur refusé"
+        await page.click('#garTabs [data-tab=up]'); await page.click('#tabUp .buy'); await page.wait_for_timeout(200)
+        assert await page.evaluate("__rr.save.profile.boats.hover.hull") == 1, 'amélioration non appliquée'
+        await page.screenshot(path=f'{OUT}/garage-upgrades.jpg', type='jpeg', quality=85)
+        await page.click('#garTabs [data-tab=look]'); await page.click('#tabLook .sw:nth-child(4)'); await page.wait_for_timeout(200)
+        for sel in ("#tabLook .swatches:nth-of-type(3) .sw:nth-child(4)", "#tabLook .swatches:nth-of-type(4) .sw:nth-child(2)"):
+            pass
+        await page.evaluate("""() => { const g = document.querySelectorAll('#tabLook .swatches'); g[2].children[3].click(); document.querySelectorAll('#tabLook .swatches')[3].children[1].click(); }""")
+        await page.wait_for_timeout(500)
+        look = await page.evaluate("__rr.save.profile.cosmetics"); print('apparence :', look)
+        assert look['paint'] == 'blue' and look['sticker'] == 'flame' and look['gear'] == 'flag', 'cosmétiques non appliqués'
+        await page.screenshot(path=f'{OUT}/garage-look.jpg', type='jpeg', quality=85)
+        await page.click('#garBack'); await page.wait_for_timeout(500)
+        stored = await page.evaluate("JSON.parse(localStorage.getItem('wrr_save_v2')).profile.boat"); assert stored == 'hover', 'progression non sauvegardée'
+        await page.screenshot(path=f'{OUT}/pc-menu-wallet.jpg', type='jpeg', quality=80)
+        # niveaux 2 et 3 (avec l'aéroglisseur) : partie complète au pilote automatique, captures des mécaniques
         for level in ('city', 'storm'):
             await page.evaluate(f"__rr.quit(); __rr.play('{level}'); __rr.timeScale = 6")
             n = 0
@@ -72,6 +97,7 @@ async def main():
             res = await page.evaluate("({ state: __rr.state, sim: __rr.sim.state, saved: __rr.sim.saved, hull: __rr.sim.boat.hull, time: __rr.sim.time, bonus: __rr.sim.bonus })")
             print(f'partie {level} :', res)
             assert res['state'] == 'end' and res['sim'] == 'done', f'{level} : la partie automatique ne se termine pas'
+            assert await page.evaluate("__rr.sim.spec.id") == 'hover', 'le bateau choisi au garage doit être utilisé en jeu'
         await page.evaluate("__rr.override = null; __rr.timeScale = 1")
         # pause, paramètres, niveau suivant
         await page.click('#next'); await page.wait_for_timeout(1500)
@@ -86,6 +112,9 @@ async def main():
         await page.click('#closeSettings'); await page.click('#resume'); await page.wait_for_timeout(800)
         await page.screenshot(path=f'{OUT}/pc-medium.jpg', type='jpeg', quality=85)
 
+        # recharge : la progression doit survivre à un rechargement de la page
+        await page.reload(); await page.wait_for_function('window.__rr && window.__rr.sim')
+        assert await page.evaluate("__rr.save.profile.boat === 'hover' && __rr.save.profile.boats.hover.hull === 1 && __rr.save.version === 4"), 'progression perdue au rechargement'
         # Mobile émulé : portrait puis paysage, commandes tactiles
         for name, vp in (('portrait', {'width': 412, 'height': 915}), ('paysage', {'width': 915, 'height': 412})):
             page = await session(b, url, name, errors, 'medium', viewport=vp, has_touch=True, is_mobile=True, device_scale_factor=2)
@@ -104,6 +133,9 @@ async def main():
             print(f'tactile {name} :', st)
             assert st['vf'] > 2, f'{name} : le bouton des gaz ne répond pas'
             assert st['st'] < -0.2, f'{name} : le joystick ne répond pas'
+            await page.evaluate("__rr.quit()"); await page.tap('#openGarage'); await page.wait_for_timeout(900); await page.tap('#nextBoat'); await page.wait_for_timeout(600)
+            await page.screenshot(path=f'{OUT}/{name}-garage.jpg', type='jpeg', quality=85)
+            await page.tap('#garBack'); await page.wait_for_timeout(300); await page.evaluate("__rr.play('canyon')"); await page.wait_for_timeout(400)
             for mode in ('buttons', 'swipe'):
                 await page.evaluate(f"__rr.pause(); document.querySelector('.seg[data-setting=controls] [data-v={mode}]').click(); __rr.resume()")
                 await page.wait_for_timeout(700); await page.screenshot(path=f'{OUT}/{name}-{mode}.jpg', type='jpeg', quality=80)
