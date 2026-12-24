@@ -1,16 +1,17 @@
-# RR.CERT.01 — État de la certification (v0.7)
+# RR.CERT.01 — État de la certification (v0.8)
 
 **Aucune plateforme n'est certifiée.** Tout ce qui suit a été vérifié par des tests automatisés sous Node et dans Chrome sans écran, avec un rendu logiciel. Aucun essai n'a été fait sur un téléphone, une tablette, une manette ou un écran tactile réels.
 
 Trois niveaux de preuve, à ne pas confondre :
 
-- **Automatisé** : `npm test` (37 tests de simulation, sans navigateur : les 31 de la v0.6 et 6 nouveaux).
+- **Automatisé** : `npm test` (38 tests de simulation, sans navigateur).
 - **Émulé** : `python3 tests/browser-smoke.py` et `python3 tests/browser-modes.py` (Chrome sans écran, rendu logiciel SwiftShader, écrans tactiles et tailles de téléphone simulés).
 - **Physique** : essai par une personne sur un appareil réel. **Colonne vide partout pour l'instant.**
 
 | Vérification | Automatisé | Émulé | Physique |
 | --- | --- | --- | --- |
 | Trois niveaux × six bateaux terminés | Oui, pilote automatique (18 parties) | Trois niveaux joués en entier, deux bateaux | Non testé |
+| Niveau 4, Fjord de Noël (v0.8) | Oui : six bateaux au pilote automatique, cadeaux, récompenses, codes, migration | Niveau joué en entier une fois, captures du décor ; menu en portrait | Non testé |
 | Sept modes de jeu : règles, victoire, échec, rejeu identique | Oui (chaque mode, pilote automatique) | Une partie par mode, sur les trois niveaux et les six bateaux répartis ; écran des modes ; fin volontaire de l'exploration libre | Non testé |
 | Récompenses des modes, absence de gain par abandon | Oui | Exploration libre sans sauvetage : aucun gain | Non testé |
 | Replays et codes de la v0.6 | Oui (6 replays vérifiés, 36 codes) | Replay v0.6 importé et rejoué | Non testé |

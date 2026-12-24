@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>WarLike — Rapid Rescue</title>
-<meta name="claude:search" content="WarLike Rapid Rescue, version 0.7 d'un jeu de sauvetage nautique en 3D. Le joueur pilote un bateau de secours dans un canyon, récupère des naufragés à bord ou sur des bouées remorquées, évite rochers, troncs et îlots, et les débarque dans les zones sûres. Jeu d'arcade casual en vue à la troisième personne, jouable au clavier, au tactile ou à la manette. Trois niveaux, six bateaux à débloquer et améliorer dans un garage, pièces et grades, médailles, parcours du jour, missions, sept modes de jeu, replays, fantômes et codes de parcours à partager.">
+<meta name="claude:search" content="WarLike Rapid Rescue, version 0.8 d'un jeu de sauvetage nautique en 3D. Le joueur pilote un bateau de secours dans un canyon, récupère des naufragés à bord ou sur des bouées remorquées, évite rochers, troncs et îlots, et les débarque dans les zones sûres. Jeu d'arcade casual en vue à la troisième personne, jouable au clavier, au tactile ou à la manette. Trois niveaux, six bateaux à débloquer et améliorer dans un garage, pièces et grades, médailles, parcours du jour, missions, sept modes de jeu, replays, fantômes et codes de parcours à partager.">
 <meta name="theme-color" content="#0d1b24">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -136,6 +136,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .ok{color:var(--safe)}.warn{color:var(--accent)}
 .fieldRow{display:flex;gap:8px;align-items:center}.fieldRow .field{flex:1;min-width:0}
 .ev{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;padding:1px 0}
+.lvlCat{grid-column:1/-1;margin-top:8px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}.lvlCat small{font-weight:500;letter-spacing:0;text-transform:none;opacity:.8;margin-left:6px}
+.lvl.wide.season .lvlNum{background:#d62839;color:#fff}
 .lvl.wide{grid-column:1/-1;min-height:0}.lvl.wide .lvlNum{background:var(--safe)}
 .wideCard{max-width:600px}
 .task{background:rgba(255,255,255,.05);border-radius:10px;padding:8px 12px;margin:5px 0}
@@ -175,7 +177,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   <div class="card">
     <div class="brand">WarLike Gaming</div>
     <h1>Rapid Rescue</h1>
-    <div class="ver">Version 0.7 — choisissez un niveau</div>
+    <div class="ver">Version 0.8 — choisissez un niveau</div>
     <div class="walletBar"><span class="coin"></span><b id="mCoins">0</b><span class="sep"></span><b id="mGrade">Mousse</b><div class="xpbar"><div id="mXp"></div></div></div>
     <p>Récupérez les naufragés, déposez-les au poste de secours ou à l'arrivée. Trois places à bord, les suivants sont remorqués sur des bouées.</p>
     <button class="go alt" id="resumeRun" hidden></button>
@@ -185,6 +187,8 @@ button{font:inherit;color:inherit;cursor:pointer}
       <button class="lvl" data-level="storm"><span class="lvlNum">3</span><b>Archipel en tempête</b><small>Vagues, foudre, requins, tremplins</small><span class="lvlBest"></span></button>
       <button class="lvl rnd" data-level="random"><span class="lvlNum">?</span><b>Parcours aléatoire</b><small>Un canyon différent à chaque partie</small><span class="lvlBest"></span></button>
       <button class="lvl wide" data-level="daily"><span class="lvlNum">J</span><b>Parcours du jour</b><small></small><span class="lvlBest"></span></button>
+      <div class="lvlCat" id="seasonal">Événements saisonniers <small>disponibles toute l'année</small></div>
+      <button class="lvl wide season" data-level="noel"><span class="lvlNum">❄</span><b>Fjord de Noël</b><small>Noël — glaçons à la dérive, cadeaux perdus, blizzard</small><span class="lvlBest"></span></button>
     </div>
     <div class="btns row2"><button class="go" id="openGarage">Garage</button><button class="go alt" id="openJournal">Missions</button><button class="go alt" id="openCourse">Modes de jeu</button><button class="go alt" id="openSettings">Paramètres</button></div>
 

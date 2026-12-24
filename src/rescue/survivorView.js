@@ -24,14 +24,15 @@ const markMat = new THREE.MeshBasicMaterial({ color: 0xffe14d, fog: false });
 const sosMat = new THREE.MeshBasicMaterial({ color: 0xff3b30, fog: false });
 const ease = t => t * t * (3 - 2 * t);
 
-function buildHuman(look) {
+function buildHuman(look, santa = false) {
   const g = new THREE.Group();          // origine au bassin
   const part = (geo, m, x, y, z, parent) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
   const skin = mat(SKIN[look.skin]), shirt = mat(SHIRT[look.shirt]), pants = mat(PANTS[look.pants]);
   // Corps (torse, tête, cheveux ou chapeau) fusionné en un seul maillage ; chaque bras (manche et main) aussi.
   const body = new THREE.Group(); g.add(body);
   part(GEO.torso, shirt, 0, 0.3, 0, body); part(GEO.head, skin, 0, 0.8, 0, body);
-  if (look.hat) { part(GEO.hat, mat(0xe9d8a6), 0, 0.93, 0, body); part(GEO.hatTop, mat(0xe9d8a6), 0, 1.0, 0, body); }
+  if (santa) { part(new THREE.CylinderGeometry(0.235, 0.235, 0.09, 10), mat(0xffffff), 0, 0.93, 0, body); part(new THREE.ConeGeometry(0.21, 0.4, 10), mat(0xd62839), 0, 1.16, 0, body).rotation.x = -0.25; part(new THREE.SphereGeometry(0.07, 6, 5), mat(0xffffff), 0, 1.33, 0.07, body); }
+  else if (look.hat) { part(GEO.hat, mat(0xe9d8a6), 0, 0.93, 0, body); part(GEO.hatTop, mat(0xe9d8a6), 0, 1.0, 0, body); }
   else part(GEO.hair, mat(HAIR[look.hair]), 0, 0.82, -0.01, body);
   mergeStatic(body);
   const arms = [], legs = [];
@@ -47,7 +48,7 @@ export function createSurvivorViews(scene, sim) {
   const root = new THREE.Group(); scene.add(root);
   const v3 = new THREE.Vector3();
   const views = sim.survivors.map((s, i) => {
-    const h = buildHuman(s.look); root.add(h.g);
+    const h = buildHuman(s.look, sim.level.theme === 'snow' && i % 2 === 0); root.add(h.g);
     const ring = new THREE.Mesh(GEO.ring, mat(i % 2 ? 0xe63946 : 0xff7a1a)); ring.rotation.x = Math.PI / 2; ring.castShadow = true; root.add(ring);
     const mark = new THREE.Mesh(GEO.mark, s.urgent ? sosMat : markMat); mark.rotation.x = Math.PI; root.add(mark);
     const pulse = new THREE.Mesh(GEO.pulse, new THREE.MeshBasicMaterial({ color: s.urgent ? 0xff3b30 : 0xffe14d, transparent: true, opacity: 0.6, depthWrite: false }));

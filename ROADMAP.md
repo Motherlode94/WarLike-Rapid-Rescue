@@ -70,6 +70,32 @@ Un seul fichier HTML : bateau pilotable, canyon, naufragés, bouées remorquées
 | RR.FIX Diagnostic | Position, vitesse, collisions, corrections, pénétration, pas par image, changements de résolution, anomalies, export avec journal de partie ; restauration du contexte WebGL sans rechargement | Outils faits. **Cause des à-coups du bateau non identifiée** |
 | RR.21 Étude | Rejeu mesuré dans workerd local ; étude du classement par Durable Object SQLite, scores provisoires et vérification différée | Étude seule, rien de créé chez Cloudflare |
 
+## v0.8 — extension de Noël (publié)
+
+| Lot | Contenu | État |
+| --- | --- | --- |
+| Niveau 4, Fjord de Noël | Thème enneigé, neige, cadeaux, glaçons à la dérive, icebergs, portes en sucre d'orge, blizzard ; sept modes, six bateaux | Fait. Équilibrage au pilote automatique seulement |
+| Catégorie « Événements saisonniers » | Section du menu, contenu disponible toute l'année, prête pour d'autres événements | Fait |
+| Cosmétiques | Peinture Rouge Noël, autocollant Flocon, Sapin illuminé | Fait |
+| Compatibilité | Règles de simulation inchangées (n° 1), replays et codes antérieurs valides, sauvegarde v0.7 migrée, parcours du jour inchangé | Fait, testé |
+
+Ce niveau reprend le thème de glace prévu pour RR.14 (Arctique) ; la glace à briser reste à faire.
+
+## Calendrier événementiel (vision à long terme, rien de commencé)
+
+Chaque événement devient un niveau ou un ensemble de défis rangé dans « Événements saisonniers », disponible toute l'année une fois sorti. Aucun n'est lancé tant que le propriétaire ne l'a pas demandé.
+
+| Événement | Rapid Rescue | État |
+| --- | --- | --- |
+| Noël | Sauvetage polaire | Fait en v0.8 (Fjord de Noël) |
+| Nouvel An | Courses festives | À planifier |
+| Printemps | Rivières et crues | À planifier |
+| Été | Sauvetage tropical | À planifier |
+| Halloween | Îles mystérieuses | À planifier |
+| Anniversaire WarLike | Défis spéciaux | À planifier |
+
+Les calendriers de Rise of Empire et de Tactical relèvent de leurs propres dépôts.
+
 ## À valider sur appareils réels
 
 Voir `docs/CERTIFICATION.md`. Aucune plateforme n'est certifiée tant que ces essais ne sont pas faits :

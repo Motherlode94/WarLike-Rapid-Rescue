@@ -34,7 +34,7 @@ export function buildThings(sim, boatView, fx, quality) {
   const add = (geo, mat, x, y, z, parent = cur) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m; };
   const flat = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.renderOrder = 2; cur.add(m); return m; };
   const concrete = std(0x8d9399), wood = std(0x9c6b3f), steel = std(0x4b5560, { metalness: 0.4 });
-  let dogsShown = 0;
+  let dogsShown = 0; const snowy = sim.level.theme === 'snow', ice = std(0xcfe8f6, { roughness: 0.25 }), snowMat = std(0xffffff);
 
   for (const th of world.things) {
     // Un groupe par mécanique : masqué en entier quand il est hors de portée de vue.
@@ -48,10 +48,14 @@ export function buildThings(sim, boatView, fx, quality) {
       }
       case 'roof': {
         const g = new THREE.Group(); g.position.set(th.x, 0, th.z); g.rotation.y = th.yaw; stat.add(g);
+        if (snowy) {                                      // iceberg : le naufragé attend sur le replat
+          add(new THREE.CylinderGeometry(1.9, 2.5, 1.5, 7), ice, 0, 0.55, 0, g); add(new THREE.ConeGeometry(1.0, 2.2, 5), ice, 0.9, 2.2, -0.8, g); add(new THREE.CylinderGeometry(1.85, 1.9, 0.14, 7), snowMat, 0, 1.36, 0, g);
+        } else {
         add(new THREE.BoxGeometry(3.6, 1.2, 3.6), std(0xd8cfc0), 0, 0.2, 0, g);
         for (const s of [-1, 1]) { const m = add(new THREE.BoxGeometry(2.3, 0.18, 4), std(0xa8452f), s * 0.95, 1.1, 0, g); m.rotation.z = -s * 0.5; }
         add(new THREE.BoxGeometry(0.5, 0.9, 0.5), std(0x7a3a2a), 1.0, 1.5, -1.0, g);
         add(new THREE.BoxGeometry(1.6, 0.12, 1.6), std(0x8c8c8c), 0, 1.42, 0, g);                 // palier où attend le naufragé
+        }
         const zone = flat(new THREE.RingGeometry(6.3, 6.6, 40), glow(0xffe14d, 0.7), th.x, 0.14, th.z);
         const fill = flat(new THREE.CircleGeometry(6.3, 40), glow(0x3ddc84, 0.3), th.x, 0.13, th.z);
         const s = sim.survivors[th.survivor];
@@ -112,18 +116,20 @@ export function buildThings(sim, boatView, fx, quality) {
       case 'car': {
         const g = new THREE.Group(); cur.add(g);
         const col = std([0xb23a48, 0x2f6690, 0xe0b040, 0x5b7a5a, 0xd9d9d9][th.color], { roughness: 0.5 });
-        add(new THREE.BoxGeometry(1.7, 0.7, 3.6), col, 0, 0.1, 0, g); add(new THREE.BoxGeometry(1.5, 0.6, 1.9), std(0x22303a, { roughness: 0.2 }), 0, 0.7, 0.1, g);
-        updaters.push(t => { g.position.set(th.c.x, Math.sin(t * 1.7 + th.phase) * 0.08, th.c.z); g.rotation.set(Math.sin(t * 1.1 + th.phase) * 0.08, th.yaw + t * 0.15, Math.sin(t * 0.9) * 0.1); g.visible = th.c.x < 1e5; });
+        if (th.ice) { add(new THREE.CylinderGeometry(1.75, 1.9, 0.7, 6), ice, 0, 0.1, 0, g); add(new THREE.CylinderGeometry(1.5, 1.75, 0.14, 6), snowMat, 0, 0.5, 0, g); add(new THREE.ConeGeometry(0.6, 1.1, 4), ice, 0.5, 1.0, -0.3, g); }
+        else { add(new THREE.BoxGeometry(1.7, 0.7, 3.6), col, 0, 0.1, 0, g); add(new THREE.BoxGeometry(1.5, 0.6, 1.9), std(0x22303a, { roughness: 0.2 }), 0, 0.7, 0.1, g); }
+        updaters.push(t => { g.position.set(th.c.x, Math.sin(t * 1.7 + th.phase) * 0.08, th.c.z); g.rotation.set(Math.sin(t * 1.1 + th.phase) * 0.08 * (th.ice ? 0.4 : 1), th.yaw + t * 0.15, Math.sin(t * 0.9) * (th.ice ? 0.04 : 0.1)); g.visible = th.c.x < 1e5; });
         break;
       }
-      case 'repair': case 'turbo': case 'dinghy': case 'dog': {
+      case 'repair': case 'turbo': case 'dinghy': case 'dog': case 'gift': {
         const g = new THREE.Group(); g.position.set(th.x, 0, th.z); cur.add(g);
-        const beamCol = { repair: 0xff5a5a, turbo: 0xffb020, dinghy: 0x8fd3ff, dog: 0xffffff }[th.type];
+        const beamCol = { repair: 0xff5a5a, turbo: 0xffb020, dinghy: 0x8fd3ff, dog: 0xffffff, gift: 0x3ddc84 }[th.type];
         const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 14, 10, 1, true), glow(beamCol, 0.22)); beam.position.y = 7; beam.renderOrder = 6; g.add(beam);
         const body = new THREE.Group(); g.add(body);
         if (th.type === 'repair') { add(new THREE.BoxGeometry(1.3, 1.0, 1.3), std(0xf4f4f0), 0, 0.5, 0, body); add(new THREE.BoxGeometry(0.9, 0.3, 1.34), std(0xe63946), 0, 0.5, 0, body); add(new THREE.BoxGeometry(0.3, 0.9, 1.34), std(0xe63946), 0, 0.5, 0, body); }
         else if (th.type === 'turbo') { const c = add(new THREE.CylinderGeometry(0.42, 0.42, 1.5, 10), std(0xff7a1a, { metalness: 0.3 }), 0, 0.6, 0, body); c.rotation.z = 0.5; add(new THREE.ConeGeometry(0.3, 0.6, 8), std(0xffe14d), 0.55, 1.3, 0, body).rotation.z = -1.07; }
         else if (th.type === 'dinghy') { add(new THREE.BoxGeometry(1.6, 0.25, 0.5), std(0xff7a1a), 0, 0.5, 0, body); for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.12, 0.5, 0.5), steel, s * 0.6, 0.25, 0, body); add(new THREE.TorusGeometry(0.9, 0.22, 6, 14), std(0xdddddd), 0, 0.15, 0, body).rotation.x = Math.PI / 2; }
+        else if (th.type === 'gift') { const wrap = std([0xd62839, 0x2a7de1, 0x2fa36b][Math.abs(Math.round(th.z)) % 3]), ribbon = std(0xffd23f, { emissive: 0x332200 }); add(new THREE.BoxGeometry(1.2, 1.0, 1.2), wrap, 0, 0.6, 0, body); add(new THREE.BoxGeometry(1.24, 1.02, 0.24), ribbon, 0, 0.6, 0, body); add(new THREE.BoxGeometry(0.24, 1.02, 1.24), ribbon, 0, 0.6, 0, body); for (const s of [-1, 1]) add(new THREE.TorusGeometry(0.2, 0.06, 5, 10), ribbon, s * 0.2, 1.22, 0, body).rotation.y = Math.PI / 2; }
         else { add(new THREE.BoxGeometry(1.5, 0.3, 1.5), wood, 0, 0.1, 0, body); const d = dogMesh(); d.position.y = 0.25; body.add(d); body.userData.dog = d; }
         updaters.push(t => {
           g.visible = !th.taken;
@@ -134,7 +140,8 @@ export function buildThings(sim, boatView, fx, quality) {
       }
       case 'slalom': {
         const mats = [-1, 1].map(() => std(0xff3b30, { emissive: 0x330000 }));
-        [-1, 1].forEach((s, i) => { add(new THREE.ConeGeometry(0.55, 1.6, 8), mats[i], th.x + s * th.half, 0.6, th.z); add(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 5), steel, th.x + s * th.half, 1.8, th.z); add(new THREE.BoxGeometry(0.8, 0.5, 0.05), mats[i], th.x + s * th.half + 0.4, 2.8, th.z); });
+        if (snowy) [-1, 1].forEach((s, i) => { const x = th.x + s * th.half; for (let k = 0; k < 6; k++) add(new THREE.CylinderGeometry(0.16, 0.16, 0.5, 8), k % 2 ? snowMat : mats[i], x, 0.3 + k * 0.5, th.z); const hook = add(new THREE.TorusGeometry(0.4, 0.16, 6, 10, Math.PI), mats[i], x - s * 0.4, 3.05, th.z); hook.castShadow = true; });
+        else [-1, 1].forEach((s, i) => { add(new THREE.ConeGeometry(0.55, 1.6, 8), mats[i], th.x + s * th.half, 0.6, th.z); add(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 5), steel, th.x + s * th.half, 1.8, th.z); add(new THREE.BoxGeometry(0.8, 0.5, 0.05), mats[i], th.x + s * th.half + 0.4, 2.8, th.z); });
         const line = flat(new THREE.PlaneGeometry(th.half * 2, 0.5), glow(0xffffff, 0.45), th.x, 0.14, th.z);
         updaters.push(() => { const c = th.state === 1 ? 0x3ddc84 : th.state === -1 ? 0x555555 : 0xff3b30; mats.forEach(m => m.color.set(c)); line.visible = th.state === 0; });
         break;
@@ -203,6 +210,15 @@ export function buildThings(sim, boatView, fx, quality) {
     rain.frustumCulled = false; rain.renderOrder = 8; group.add(rain);
   }
 
+  // Neige : flocons lents portés par le vent, autour de la caméra
+  let snow = null, sp = null;
+  if (sim.level.snow && quality.splash) {
+    const n = quality.splash * 6; sp = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) sp.set([(Math.random() - 0.5) * 70, Math.random() * 26, (Math.random() - 0.5) * 70], i * 3);
+    snow = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(sp, 3)), new THREE.PointsMaterial({ color: 0xffffff, size: 0.22, transparent: true, opacity: 0.85, depthWrite: false }));
+    snow.frustumCulled = false; snow.renderOrder = 8; group.add(snow);
+  }
+
   return {
     group,
     update(t, dt, camera, bz = 0, cull = 1e9) {
@@ -214,6 +230,10 @@ export function buildThings(sim, boatView, fx, quality) {
         const c = track.cx(w.z), wd = track.hw(w.z) * 2 + 2;
         g.position.set(c, 0, w.z); g.scale.set(wd, 1, 1);
       });
+      if (snow) {
+        for (let i = 0; i < sp.length; i += 3) { sp[i + 1] -= (3 + (i % 5) * 0.4) * dt; sp[i] += Math.sin(t * 0.7 + i) * 0.6 * dt; if (sp[i + 1] < 0) sp[i + 1] += 26; }
+        snow.geometry.attributes.position.needsUpdate = true; snow.position.set(camera.position.x, 0, camera.position.z);
+      }
       if (rain) {
         for (let i = 0; i < rp.length; i += 6) { rp[i + 1] -= 34 * dt; rp[i + 4] -= 34 * dt; if (rp[i + 1] < 0) { rp[i + 1] += 30; rp[i + 4] += 30; } }
         rain.geometry.attributes.position.needsUpdate = true; rain.position.set(camera.position.x, 0, camera.position.z);

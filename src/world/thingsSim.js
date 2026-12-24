@@ -71,12 +71,13 @@ export function stepThings(sim, dt) {
         th.ph = ph; if (th.flash > 0) th.flash -= dt;
         break;
       }
-      case 'repair': case 'turbo': case 'dinghy': case 'dog':
+      case 'repair': case 'turbo': case 'dinghy': case 'dog': case 'gift':
         if (!th.taken && d < 3.4) {
           th.taken = true;
           if (th.type === 'repair') b.hull = Math.min(100, b.hull + 25);
           else if (th.type === 'turbo') b.boost = 3.2;
           else if (th.type === 'dinghy') sim.seats.push(null, null);
+          else if (th.type === 'gift') { sim.gifts++; sim.bonus += 100; }
           else { sim.dogs++; sim.bonus += 150; }
           ev.push({ type: 'item', item: th.type, x: th.x, z: th.z });
         }

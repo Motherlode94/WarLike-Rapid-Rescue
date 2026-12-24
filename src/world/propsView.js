@@ -21,11 +21,11 @@ export function buildProps(world, track, theme = 'canyon') {
   const root = new THREE.Group(), chunks = new Map(), r = makeRng(track.seed * 53 + 9);
   let group = root;                                    // tronçon courant : les obstacles sont regroupés par tranche de 160 unités
   const geos = [0, 1, 2, 3, 4, 5].map(rockGeo);
-  const rockMats = [0x7d6c60, 0x8a7566, 0x6e6259].map(c => new THREE.MeshStandardMaterial({ color: c, flatShading: true, roughness: 1 }));
+  const rockMats = (theme === 'snow' ? [0xdcecf7, 0xbfe0f2, 0xeef6fb] : [0x7d6c60, 0x8a7566, 0x6e6259]).map(c => new THREE.MeshStandardMaterial({ color: c, flatShading: true, roughness: 1 }));
   const logMat = new THREE.MeshStandardMaterial({ color: 0x6b4423, flatShading: true, roughness: 1 });
   const cutMat = new THREE.MeshStandardMaterial({ color: 0xc9a06a, flatShading: true, roughness: 1 });
-  const sandMat = new THREE.MeshStandardMaterial({ color: 0xe2c48d, flatShading: true, roughness: 1 });
-  const grassMat = new THREE.MeshStandardMaterial({ color: 0x6fa03c, flatShading: true, roughness: 1 });
+  const sandMat = new THREE.MeshStandardMaterial({ color: theme === 'snow' ? 0xf2f6fa : 0xe2c48d, flatShading: true, roughness: 1 });
+  const grassMat = new THREE.MeshStandardMaterial({ color: theme === 'snow' ? 0xffffff : 0x6fa03c, flatShading: true, roughness: 1 });
   const leafMat = new THREE.MeshStandardMaterial({ color: 0x3f8a3a, flatShading: true, roughness: 1 });
   const add = (geo, mat, x, y, z, parent = group) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m; };
 

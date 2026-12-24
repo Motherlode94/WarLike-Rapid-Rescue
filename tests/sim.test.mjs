@@ -325,7 +325,7 @@ test('garage : achats, grade requis, améliorations, cosmétiques', () => {
 
 test('sauvegarde : migration des versions 0.1 à 0.3 et résistance aux données abîmées', () => {
   const v2 = migrate({ settings: { quality: 'low', volume: 0.2 }, best: { classic: 1316, random: 900 }, runs: 7 });
-  assert.equal(v2.version, SAVE_VERSION); assert.equal(SAVE_VERSION, 7); assert.equal(v2.settings.ghost, 'best'); assert.deepEqual(v2.challenges.medals, { canyon: [], city: [], storm: [] }); assert.equal(v2.best.canyon, 1316); assert.equal(v2.best.random, 900); assert.equal(v2.best.classic, undefined);
+  assert.equal(v2.version, SAVE_VERSION); assert.equal(SAVE_VERSION, 8); assert.equal(v2.settings.ghost, 'best'); assert.deepEqual(v2.challenges.medals, { canyon: [], city: [], storm: [], noel: [] }); assert.equal(v2.best.canyon, 1316); assert.equal(v2.best.random, 900); assert.equal(v2.best.classic, undefined);
   assert.equal(v2.settings.quality, 'low'); assert.equal(v2.settings.controls, 'joystick'); assert.equal(v2.runs, 7); assert.equal(v2.profile.boat, 'zodiac');
   const v3 = migrate({ best: { canyon: 10, city: 20, storm: 30 }, stars: { city: 2 } }); assert.equal(v3.stars.city, 2); assert.equal(v3.best.storm, 30); assert.equal(v3.profile.coins, 0);
   const bad = migrate({ profile: { coins: -50, xp: 'abc', boat: 'sous-marin', boats: { hover: { hull: 99, engine: -3 }, faux: {} }, cosmetics: { paint: 'pink' }, owned: { paint: ['inexistant'] } } });
@@ -620,5 +620,37 @@ test('progression des modes : récompenses, médailles, statistiques, aucun gain
   s = createSim(94, 'canyon', null, { d: 0, m: 0 }); s.state = 'done'; s.saved = 14; recordRun(save, { mode: 'canyon', levelId: 'canyon', boat: 'zodiac', sim: s, r: computeResult(s), now }); assert.equal(medalCount(save), 0, 'pas de médaille de niveau en difficulté facile');
   for (const m in MODE_MEDALS) for (const [id, name, desc, t] of MODE_MEDALS[m]) assert.ok(id && name && desc && typeof t === 'function');
   const back = migrate(JSON.parse(JSON.stringify(save))); assert.deepEqual(back, save, 'la sauvegarde v0.7 survit à un aller-retour');
-  const v6 = JSON.parse(JSON.stringify(save)); delete v6.challenges.modeMedals; delete v6.challenges.modeStats; v6.version = 6; const up = migrate(v6); assert.deepEqual(up.challenges.modeMedals, {}); assert.equal(up.challenges.history.length, save.challenges.history.length); assert.equal(up.version, 7);
+  const v6 = JSON.parse(JSON.stringify(save)); delete v6.challenges.modeMedals; delete v6.challenges.modeStats; v6.version = 6; const up = migrate(v6); assert.deepEqual(up.challenges.modeMedals, {}); assert.equal(up.challenges.history.length, save.challenges.history.length); assert.equal(up.version, SAVE_VERSION);
+});
+
+test('extension de Noël : niveau jouable par les six bateaux, cadeaux, récompenses, codes, sauvegarde v0.7, parcours du jour inchangé', async () => {
+  const { computeRewards } = await import('../src/progress/economy.js'), { dailyCourse, SECONDARY, defaultChallenges } = await import('../src/missions/challenges.js'), { BOAT_ORDER } = await import('../src/boat/boats.js'), { COSMETICS } = await import('../src/boat/cosmetics.js');
+  assert.deepEqual(LEVEL_ORDER, ['canyon', 'city', 'storm', 'noel']); assert.equal(LEVELS.noel.num, 4);
+  const course = { mode: 'noel', level: 'noel', seed: LEVELS.noel.seed, rules: { ...DEFAULT_RULES }, boat: null };
+  const fresh = createSim(LEVELS.noel.seed, 'noel'), types = t => fresh.world.things.filter(th => th.type === t);
+  assert.equal(types('gift').length, 6); assert.equal(types('slalom').length, 6); assert.ok(types('car').length >= 3 && types('car').every(c => c.ice), 'glaçons à la dérive');
+  assert.equal(fresh.survivors.filter(s => s.hold).length, 2); assert.equal(fresh.survivors.length, CFG.TOTAL);
+  for (const boat of BOAT_ORDER) {
+    const { sim, replay } = recordBotRun(course, boat), r = computeResult(sim);
+    assert.equal(sim.state, 'done', `${boat} : arrivée non atteinte`); assert.ok(r.saved >= 6, `${boat} : ${r.saved} sauvés`); assert.ok(r.gifts >= 1 && r.gifts <= 6);
+    assert.ok(analyzeReplay(replay).ok, `${boat} : replay non vérifié`);
+    const rw = computeRewards(r, sim), line = rw.lines.find(l => /cadeau/.test(l.label)); assert.equal(line.coins, r.gifts * 15);
+  }
+  // un cadeau : compté une fois, prime de score, sans effet hors du niveau
+  const g = types('gift')[0], before = fresh.bonus; fresh.boat.x = g.x; fresh.boat.z = g.z + 1; stepSim(fresh, { steer: 0, throttle: 0 }, SIM_DT); stepSim(fresh, { steer: 0, throttle: 0 }, SIM_DT);
+  assert.equal(fresh.gifts, 1); assert.equal(fresh.bonus, before + 100); assert.equal(createSim(94, 'canyon').world.things.filter(th => th.type === 'gift').length, 0);
+  // exploration libre : les cadeaux ne rapportent pas de pièces
+  const free = recordBotRun({ ...course, mode: 'custom', rules: { d: 1, m: 0, mode: 'free' } }, 'zodiac'); free.sim.state = 'done';
+  assert.ok(!computeRewards(computeResult(free.sim), free.sim).lines.some(l => /cadeau/.test(l.label)));
+  // codes : le niveau 4 s'encode, dans tous les modes
+  for (const mode of MODE_ORDER) { const c = { mode: 'custom', level: 'noel', seed: 2512, rules: { d: 1, m: 0, mode }, boat: null }, d = decodeCourse(encodeCourse(c)); assert.ok(d.ok, mode); assert.equal(d.course.level, 'noel'); assert.equal(d.course.rules.mode, mode); }
+  // sauvegarde v0.7 : rien de perdu, champs du nouveau niveau ajoutés
+  const old = defaultSave(); old.version = 7; old.best.city = 1234; old.profile.coins = 555; delete old.best.noel; delete old.stars.noel; delete old.challenges.medals.noel; delete old.challenges.secondary.noel; old.challenges.medals.city = ['finish'];
+  const up = migrate(JSON.parse(JSON.stringify(old)));
+  assert.equal(up.version, 8); assert.equal(up.best.city, 1234); assert.equal(up.best.noel, 0); assert.equal(up.profile.coins, 555); assert.deepEqual(up.challenges.medals.noel, []); assert.deepEqual(up.challenges.secondary.noel, [false, false, false]); assert.deepEqual(up.challenges.medals.city, ['finish']);
+  assert.equal(SECONDARY.noel.length, 3); assert.deepEqual(Object.keys(defaultChallenges().medals), LEVEL_ORDER);
+  // le parcours du jour reste tiré parmi les trois premiers niveaux : aucun jour déjà commencé ne change
+  for (let d = 1; d <= 60; d++) assert.ok(['canyon', 'city', 'storm'].includes(dailyCourse(new Date(2026, 11, d)).levelId));
+  // cosmétiques de Noël : prix dans la grille existante, anciens tarifs inchangés
+  assert.equal(COSMETICS.paint.items.noel.price, 120); assert.equal(COSMETICS.sticker.items.flake.price, 100); assert.equal(COSMETICS.gear.items.tree.price, 150); assert.equal(COSMETICS.paint.items.red.price, 80); assert.equal(COSMETICS.gear.items.flag.price, 150);
 });

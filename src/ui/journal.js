@@ -10,7 +10,7 @@ import { GRADES, gradeFor } from '../progress/economy.js';
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const mmss = t => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
-const MODE = { canyon: 'Canyon', city: 'Ville inondée', storm: 'Archipel en tempête', random: 'Aléatoire', daily: 'Parcours du jour', custom: 'Personnalisé' };
+const MODE = { canyon: 'Canyon', city: 'Ville inondée', storm: 'Archipel en tempête', noel: 'Fjord de Noël', random: 'Aléatoire', daily: 'Parcours du jour', custom: 'Personnalisé' };
 
 export function createJournal(save, extra = {}) {
   let tab = 'missions';

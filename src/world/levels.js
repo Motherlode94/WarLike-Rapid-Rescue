@@ -11,8 +11,15 @@ export const LEVELS = {
     id: 'storm', num: 3, name: 'Archipel en tempête', tagline: 'Vagues, foudre, requins et tremplins', seed: 3207, theme: 'tropic', palette: 'storm', waves: true, rain: true,
     track: { a1: 20, f1: 0.010, p1: 2.2, a2: 8, f2: 0.027, p2: 0.4, wb: 15.5, wa: 3, wf: 0.019, wp: 4 },
   },
+  noel: {                                                // extension de Noël (v0.8) : disponible toute l'année
+    id: 'noel', num: 4, season: 'Noël', name: 'Fjord de Noël', tagline: 'Glaçons à la dérive, cadeaux perdus et blizzard', seed: 2512, theme: 'snow', palette: 'noel', snow: true,
+    track: { a1: 15, f1: 0.009, p1: 4.1, a2: 6, f2: 0.024, p2: 1.2, wb: 15, wa: 2.6, wf: 0.018, wp: 2.5 },
+  },
 };
-export const LEVEL_ORDER = ['canyon', 'city', 'storm'];
+export const LEVEL_ORDER = ['canyon', 'city', 'storm', 'noel'];
+// Niveaux principaux, et niveaux des événements saisonniers : ces derniers restent jouables toute l'année,
+// dans leur propre catégorie du menu. Un nouvel événement s'ajoute à la fin de LEVEL_ORDER et à SEASONAL.
+export const MAIN_LEVELS = ['canyon', 'city', 'storm'], SEASONAL = ['noel'];
 
 // Plan du niveau : position (fraction du parcours) et zone à garder libre d'obstacles.
 export function planLevel(level, track) {
@@ -32,6 +39,13 @@ export function planLevel(level, track) {
     add('slalom', 0.58, 6, { side: 1 }); add('slalom', 0.605, 6, { side: -1 }); add('slalom', 0.63, 6, { side: 1 });
     add('bolt', 0.66, 8, { phase: 1 }); add('bolt', 0.69, 8, { phase: 3.5 }); add('gust', 0.73, 0, { len: 60, dir: -1 });
     add('turbo', 0.77, 8); add('ramp', 0.80, 26); add('shark', 0.86, 10, { phase: 1 }); add('fog', 0.92, 0, { len: 80 }); add('bolt', 0.92, 8, { phase: 0.5 });
+  } else if (level.id === 'noel') {
+    add('gift', 0.05, 8); add('slalom', 0.09, 6, { side: 1 }); add('slalom', 0.115, 6, { side: -1 }); add('slalom', 0.14, 6, { side: 1 });
+    add('roof', 0.18, 12, { survivor: 2 }); add('gift', 0.21, 8); add('turbo', 0.24, 8); add('fog', 0.30, 0, { len: 80 }); add('dog', 0.33, 8);
+    add('gift', 0.37, 8); add('whirl', 0.41, 16); add('ramp', 0.45, 26);
+    add('gift', 0.54, 8); add('gust', 0.58, 0, { len: 60, dir: -1 }); add('roof', 0.62, 12, { survivor: 8 }); add('dinghy', 0.65, 8);
+    add('slalom', 0.68, 6, { side: -1 }); add('slalom', 0.705, 6, { side: 1 }); add('slalom', 0.73, 6, { side: -1 });
+    add('gift', 0.76, 8); add('repair', 0.79, 8); add('fog', 0.84, 0, { len: 70 }); add('dog', 0.86, 8); add('whirl', 0.90, 16); add('gift', 0.94, 8);
   }
   return P;
 }
@@ -66,7 +80,7 @@ export function realizeLevel(level, track, plan, r, circles, survivors) {
       case 'whirl': things.push({ type: 'whirl', x: c + (r() - 0.5) * w * 0.6, z, r: 9 }); break;                                     // 4. tourbillon
       case 'geyser': things.push({ type: 'geyser', x: c - p.dir * (w - 3), z, r: 6.5, dir: p.dir, on: 1.8, off: 2.6, phase: p.phase, active: false }); break;   // 5. conduite éclatée
       case 'spark': things.push({ type: 'spark', x: c + (r() < 0.5 ? -1 : 1) * w * 0.35, z, r: 4.2, on: 1.6, off: 2.6, phase: p.phase, active: false, cd: 0 }); break;   // 6. câble électrique
-      case 'repair': case 'turbo': case 'dinghy': case 'dog':                                                                            // 7-10. objets à ramasser
+      case 'repair': case 'turbo': case 'dinghy': case 'dog': case 'gift':                                                                            // 7-10. objets à ramasser
         things.push({ type: p.type, x: c + (r() - 0.5) * w, z, taken: false }); break;
       case 'slalom': things.push({ type: 'slalom', x: c + p.side * w * 0.4, z, half: 3.4, state: 0 }); break;                           // 11. portes de slalom
       case 'gust': things.push({ type: 'gust', z0: z + p.len / 2, z1: z - p.len / 2, dir: p.dir, inside: false }); break;               // 12. rafales
@@ -88,6 +102,15 @@ export function realizeLevel(level, track, plan, r, circles, survivors) {
       if (top - bottom < 60) continue;
       things.push({ type: 'car', z0: top, z1: bottom, off: (r() - 0.5) * 12, speed: 3 + r() * 1.5, phase: r() * 100, c: dynCircle(0, top, 1.7), color: Math.floor(r() * 5), yaw: r() * 6.283 });
     }
+  }
+  if (level.id === 'noel') {                             // 21. glaçons à la dérive entre deux passages gardés libres
+    const blockers = plan.filter(p => p.type === 'ramp' || p.type === 'roof' || p.type === 'slalom').map(p => p.z).concat([track.midZ, -40, -track.L + 40]).sort((a, b) => b - a);
+    for (let i = 0; i + 1 < blockers.length; i++) {
+      const top = blockers[i] - 24, bottom = blockers[i + 1] + 24;
+      if (top - bottom < 60) continue;
+      things.push({ type: 'car', ice: true, z0: top, z1: bottom, off: (r() - 0.5) * 12, speed: 2.2 + r() * 1.2, phase: r() * 100, c: dynCircle(0, top, 1.7), color: Math.floor(r() * 5), yaw: r() * 6.283 });
+    }
+    for (const i of [5, 11]) { const s = survivors[i]; s.drift = true; s.off = s.x - cx(s.z); }      // naufragés sur un glaçon, emportés par le courant
   }
   if (level.id === 'storm') {
     for (const i of [3, 8, 12]) { const s = survivors[i]; s.drift = true; s.off = s.x - cx(s.z); }   // 18. naufragés sur radeau, emportés par le courant

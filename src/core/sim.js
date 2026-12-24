@@ -25,7 +25,7 @@ export function createSim(seed = CFG.CLASSIC_SEED, levelId = 'canyon', loadout =
   if (curMul !== 1) { const base = track.current; track.current = z => base(z) * curMul; }
   const sim = {
     seed, level, spec, rules, mode: rules.mode, baseHull: spec.hull, step: 0, loadout: { boat: spec.id, upgrades: { ...(loadout && loadout.upgrades) } }, track, world, fullCd: 0, stats: { hits: 0, bumps: 0, lost: 0, towed: 0, gates: 0, waves: 0, jumps: 0, shocks: 0 }, seen: {}, time: 0, state: 'play', finishT: 0, saved: 0, events: [],
-    colliders: world.circles.concat(world.dyn), bonus: 0, combo: 0, dogs: 0, waves: [], waveT: 6,
+    colliders: world.circles.concat(world.dyn), bonus: 0, combo: 0, dogs: 0, gifts: 0, waves: [], waveT: 6,
     boat: makeBoat(track, spec), survivors: makeSurvivors(world), chain: [], seats: new Array(spec.seats).fill(null),
   };
   setupMode(sim);

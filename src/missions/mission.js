@@ -9,7 +9,7 @@ export function computeResult(sim) {
   const timeBonus = !sunk && saved > 0 ? Math.max(0, Math.round((260 - sim.time) * 2)) : 0;
   const bonus = sim.bonus || 0;
   const score = sunk ? saved * 50 + bonus : saved * 100 + Math.round(sim.boat.hull) + timeBonus + bonus;
-  const base = { mode: 'arcade', saved, total: CFG.TOTAL, objective: OBJECTIVE, success, sunk, stars, score, bonus, dogs: sim.dogs || 0,
+  const base = { mode: 'arcade', saved, total: CFG.TOTAL, objective: OBJECTIVE, success, sunk, stars, score, bonus, dogs: sim.dogs || 0, gifts: sim.gifts || 0,
            time: sim.time, hull: Math.round(sim.boat.hull) };
   return sim.mode && sim.mode !== 'arcade' ? modeResult(sim, base) : base;
 }

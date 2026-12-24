@@ -18,7 +18,7 @@ import { buildCanyon } from '../world/canyonView.js';
 import { buildProps } from '../world/propsView.js';
 import { buildZones } from '../world/zoneView.js';
 import { buildThings } from '../world/thingsView.js';
-import { LEVELS, LEVEL_ORDER } from '../world/levels.js';
+import { LEVELS, LEVEL_ORDER, MAIN_LEVELS } from '../world/levels.js';
 import { createInput } from '../input/input.js';
 import { createAudio } from '../audio/audio.js';
 import { loadSave, storeSave } from '../save/save.js';
@@ -116,7 +116,7 @@ export function startGame() {
     clearRun(); pending = null; recorder = new Recorder(); resetClock(clock);
     mount(newSim(course)); pickGhost(); state = 'play';
     menus.hide(); hud.show(true); input.setMode(save.settings.controls); input.show(true);
-    hud.toast(course.mode === 'city' ? 'Arrêtez-vous près des toits pour embarquer les habitants' : course.mode === 'storm' ? 'Prenez les vagues de face et visez les tremplins'
+    hud.toast(course.mode === 'city' ? 'Arrêtez-vous près des toits pour embarquer les habitants' : course.mode === 'storm' ? 'Prenez les vagues de face et visez les tremplins' : course.mode === 'noel' ? 'Ramassez les cadeaux et méfiez-vous des glaçons à la dérive'
       : sim.mode !== 'arcade' ? `${MODES[sim.mode].name} : ${MODES[sim.mode].goal}` : course.mode === 'custom' ? `Parcours personnalisé : ${courseLabel(course)}` : `Sauvez au moins ${OBJECTIVE} naufragés et rejoignez l'arrivée`);
   }
   function pause() { if (state !== 'play') return; state = 'pause'; input.show(false); saveRun(); renderSecondary(save, sim.level.id, course.mode); $('endFree').hidden = sim.mode !== 'free'; menus.show('pause'); }
@@ -234,7 +234,7 @@ export function startGame() {
   }
 
   const menus = createMenus(save, {
-    onPlay: play, onNext: () => play(LEVEL_ORDER.includes(course.mode) ? LEVEL_ORDER[(LEVEL_ORDER.indexOf(course.mode) + 1) % LEVEL_ORDER.length] : course.mode === 'random' ? 'random' : 'canyon'),
+    onPlay: play, onNext: () => play(LEVEL_ORDER.includes(course.mode) ? MAIN_LEVELS[(MAIN_LEVELS.indexOf(course.mode) + 1) % MAIN_LEVELS.length] : course.mode === 'random' ? 'random' : 'canyon'),
     onResume: resume, onRestart: () => { audio.unlock(); begin(); }, onQuit: quit,
     onSetting(key) {
       if (key === 'quality') applyQuality();
