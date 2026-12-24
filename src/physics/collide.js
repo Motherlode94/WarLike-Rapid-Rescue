@@ -27,6 +27,7 @@ export function collideBoat(b, track, circles, events) {
     }
   }
   for (const o of circles) {
+    if (o.low && b.air > 0) continue;                    // en plein saut, le bateau passe au-dessus des récifs
     const dx = b.x - o.x, dz = b.z - o.z, min = o.r + CFG.BOAT_R;
     if (Math.abs(dx) > min || Math.abs(dz) > min) continue;
     const dist = Math.hypot(dx, dz);

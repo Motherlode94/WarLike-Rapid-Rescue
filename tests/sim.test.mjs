@@ -8,6 +8,8 @@ import { generateWorld, dockSlot } from '../src/world/worldgen.js';
 import { computeResult, progress } from '../src/missions/mission.js';
 import { stepTow } from '../src/towing/towSim.js';
 import { runBot } from './bot.mjs';
+import { LEVELS, LEVEL_ORDER } from '../src/world/levels.js';
+import { stepThings } from '../src/world/thingsSim.js';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { VERSION } from '../src/core/config.js';
 
@@ -143,4 +145,102 @@ test('hors ligne : le service worker met en cache tous les modules', () => {
   assert.ok(sw.includes(`rapid-rescue-${VERSION}`), 'le nom du cache ne suit pas la version');
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(!/https?:\/\/(cdn|cdnjs|unpkg)/.test(html), 'dépendance externe dans index.html');
+});
+
+// ---------- v0.3 : niveaux et mécaniques ----------
+const mk = id => createSim(LEVELS[id].seed, id);
+const thing = (sim, type, n = 0) => sim.world.things.filter(t => t.type === type)[n];
+const idle = { thr: 0, steer: 0 };
+const park = (sim, x, z) => { const b = sim.boat; b.x = x; b.z = z; b.vx = b.vz = 0; b.vf = 0; b.thr = 0; };
+
+test('niveaux : vingt mécaniques réparties sur deux nouveaux niveaux', () => {
+  const kinds = id => new Set(mk(id).world.things.map(t => t.type));
+  const city = kinds('city'), storm = kinds('storm');
+  for (const k of ['pillars', 'roof', 'gate', 'whirl', 'geyser', 'spark', 'car', 'dog', 'repair', 'turbo']) assert.ok(city.has(k), `ville : ${k} absent`);
+  for (const k of ['slalom', 'gust', 'bolt', 'ramp', 'shark', 'fog', 'dinghy']) assert.ok(storm.has(k), `tempête : ${k} absent`);
+  const st = mk('storm'); assert.ok(st.level.waves); assert.equal(st.survivors.filter(s => s.drift).length, 3); assert.equal(st.survivors.filter(s => s.urgent).length, 2);
+  assert.equal(mk('canyon').world.things.length, 0);
+  for (const id of LEVEL_ORDER) {
+    const sim = mk(id);
+    for (const s of sim.survivors) if (!s.hold) for (const c of sim.world.circles) assert.ok(Math.hypot(c.x - s.x, c.z - s.z) > c.r + 1, `${id} : naufragé ${s.id} dans un obstacle`);
+  }
+});
+
+test('ville : toit (arrêt obligatoire), écluse, tourbillon, geyser, câble, objets, chien', () => {
+  let sim = mk('city'); const roof = thing(sim, 'roof'), s = sim.survivors[roof.survivor];
+  const side = Math.sign(sim.track.cx(roof.z) - roof.x);
+  park(sim, roof.x + side * 4.6, roof.z); sim.boat.vz = -18;                       // passage rapide : pas de sauvetage
+  for (let i = 0; i < 20; i++) stepSim(sim, { thr: 1, steer: 0 }, 1 / 60);
+  assert.equal(s.state, 'water');
+  park(sim, roof.x + side * 4.6, roof.z);
+  for (let i = 0; i < 100 && s.state === 'water'; i++) { park(sim, roof.x + side * 4.6, roof.z); stepSim(sim, idle, 1 / 60); }
+  assert.equal(s.state, 'aboard', 'le naufragé du toit doit monter après un arrêt');
+
+  sim = mk('city'); const gate = thing(sim, 'gate'); let sawOpen = false, sawClosed = false;
+  for (let i = 0; i < 60 * 8; i++) { stepSim(sim, idle, 1 / 60); park(sim, sim.track.cx(0), 0); if (gate.closed) { sawClosed = true; assert.ok(gate.dyn.every(c => c.x < 1e5)); } else { sawOpen = true; assert.ok(gate.dyn.every(c => c.x > 1e5)); } }
+  assert.ok(sawOpen && sawClosed, "l'écluse doit alterner");
+
+  sim = mk('city'); const wh = thing(sim, 'whirl'); park(sim, wh.x + 6, wh.z); const d0 = 6;
+  for (let i = 0; i < 40; i++) stepThings(sim, 1 / 60);
+  assert.ok(sim.boat.vx < -0.5, 'le tourbillon doit aspirer');
+
+  sim = mk('city'); const sp = thing(sim, 'spark'); let shocked = false;
+  for (let i = 0; i < 60 * 5; i++) { park(sim, sp.x, sp.z); stepSim(sim, idle, 1 / 60); if (sim.events.some(e => e.type === 'shock')) shocked = true; }
+  assert.ok(shocked && sim.boat.hull < 100, 'le câble doit endommager le bateau quand il est sous tension');
+
+  sim = mk('city'); const gy = thing(sim, 'geyser'); let pushed = 0;
+  for (let i = 0; i < 60 * 5; i++) { park(sim, gy.x + gy.dir * 2, gy.z); stepThings(sim, 1 / 60); sim.time += 1 / 60; pushed = Math.max(pushed, sim.boat.vx * gy.dir); }
+  assert.ok(pushed > 0.3, 'le geyser doit pousser le bateau');
+
+  sim = mk('city'); sim.boat.hull = 40; let t = thing(sim, 'repair'); park(sim, t.x, t.z); stepThings(sim, 1 / 60); assert.equal(sim.boat.hull, 65);
+  t = thing(sim, 'turbo'); park(sim, t.x, t.z); stepThings(sim, 1 / 60); assert.ok(sim.boat.boost > 3);
+  t = thing(sim, 'dog'); park(sim, t.x, t.z); stepThings(sim, 1 / 60); assert.equal(sim.dogs, 1); assert.equal(computeResult(sim).bonus, 150);
+  const car = thing(sim, 'car'); stepThings(sim, 1 / 60); assert.ok(car.c.x < 1e5 && car.c.z <= car.z0 && car.c.z >= car.z1);
+});
+
+test('tempête : slalom, rafales, foudre, tremplin, requin, canot, radeaux, détresse, vagues', () => {
+  let sim = mk('storm'); const g = thing(sim, 'slalom');
+  park(sim, g.x, g.z + 1); sim.boat.vz = -15; stepSim(sim, { thr: 1, steer: 0 }, 0.1); stepSim(sim, { thr: 1, steer: 0 }, 0.1);
+  assert.equal(g.state, 1); assert.equal(sim.combo, 1); assert.equal(sim.bonus, 40);
+
+  sim = mk('storm'); const gu = thing(sim, 'gust'); park(sim, sim.track.cx((gu.z0 + gu.z1) / 2), (gu.z0 + gu.z1) / 2);
+  for (let i = 0; i < 30; i++) stepThings(sim, 1 / 60);
+  assert.ok(sim.boat.vx * gu.dir > 0.5, 'la rafale doit pousser de côté');
+
+  sim = mk('storm'); const bo = thing(sim, 'bolt'); let struck = false;
+  for (let i = 0; i < 60 * 7; i++) { park(sim, bo.x, bo.z); stepThings(sim, 1 / 60); sim.time += 1 / 60; if (sim.events.some(e => e.type === 'bolt' && e.hit)) struck = true; sim.events.length = 0; }
+  assert.ok(struck && sim.boat.hull <= 84, 'la foudre doit frapper');
+
+  sim = mk('storm'); const ra = thing(sim, 'ramp'); const hx = -Math.sin(ra.h), hz = -Math.cos(ra.h);
+  park(sim, ra.x - hx * 6, ra.z - hz * 6); sim.boat.h = ra.h; sim.boat.vx = hx * 18; sim.boat.vz = hz * 18; let jumped = false, hits = 0;
+  for (let i = 0; i < 90; i++) { stepSim(sim, { thr: 1, steer: 0 }, 1 / 60); if (sim.events.some(e => e.type === 'jump')) jumped = true; hits += sim.events.filter(e => e.type === 'hit').length; }
+  assert.ok(jumped, 'le tremplin doit faire décoller le bateau');
+  assert.ok(sim.boat.z < ra.reef[0].z - 2 && hits === 0, 'le saut doit franchir le récif sans choc');
+
+  sim = mk('storm'); const sh = thing(sim, 'shark'); const xs = new Set();
+  for (let i = 0; i < 240; i++) { stepThings(sim, 1 / 60); sim.time += 1 / 60; xs.add(Math.round(sh.c.x)); }
+  assert.ok(xs.size > 5, 'le requin doit patrouiller');
+
+  sim = mk('storm'); const di = thing(sim, 'dinghy'); park(sim, di.x, di.z); stepThings(sim, 1 / 60); assert.equal(sim.seats.length, CFG.SEATS + 2);
+
+  sim = mk('storm'); const dr = sim.survivors.find(s => s.drift), z0 = dr.z;
+  for (let i = 0; i < 120; i++) stepSim(sim, idle, 1 / 60);
+  assert.ok(dr.z < z0 - 2, 'le radeau doit dériver');
+
+  sim = mk('storm'); const ur = sim.survivors.find(s => s.urgent); park(sim, ur.x + 30, ur.z + 30);
+  for (let i = 0; i < 60 * 20 && ur.state === 'water'; i++) { park(sim, ur.x + 30, ur.z + 30); stepSim(sim, idle, 1 / 60); }
+  assert.equal(ur.state, 'gone', 'un appel de détresse ignoré doit expirer');
+
+  sim = mk('storm'); park(sim, sim.track.cx(-200), -200); sim.waveT = 0; let wave = null;
+  for (let i = 0; i < 60 * 12 && !wave; i++) { stepSim(sim, idle, 1 / 60); wave = sim.events.find(e => e.type === 'wave'); }
+  assert.ok(wave && !wave.clean, 'une vague prise à l\'arrêt doit repousser le bateau');
+});
+
+test('certification : le pilote automatique termine les trois niveaux', () => {
+  for (const id of LEVEL_ORDER) {
+    const sim = mk(id), log = runBot(sim, stepSim), r = computeResult(sim);
+    console.log(`  ${id} : ${sim.state}, sauvés ${r.saved}/${r.total}, coque ${r.hull} %, ${sim.time.toFixed(0)} s, bonus ${r.bonus}, chocs ${log.hits}, perdus ${log.lost}`);
+    assert.equal(sim.state, 'done', `${id} : non terminé (${sim.state}, z=${sim.boat.z.toFixed(0)})`);
+    assert.ok(r.saved >= 5, `${id} : seulement ${r.saved} sauvés`);
+  }
 });

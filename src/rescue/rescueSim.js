@@ -5,6 +5,7 @@ export function makeSurvivors(world) {
   return world.survivors.map((s, i) => ({
     id: i, x: s.x, z: s.z, vx: 0, vz: 0, look: s.look, phase: s.phase,
     state: 'water', cd: 0, anim: 1, seat: -1, fromX: s.x, fromZ: s.z, zone: null, slot: -1,
+    hold: !!s.hold, prog: 0, drift: !!s.drift, off: s.off || 0, urgent: s.urgent || 0, timer: s.urgent || 0, air: 0,
   }));
 }
 
@@ -13,8 +14,19 @@ export function stepPickup(sim, dt) {
   for (const s of sim.survivors) {
     if (s.anim < 1) s.anim = Math.min(1, s.anim + dt / 0.55);
     if (s.state !== 'water') continue;
+    const dist = Math.hypot(s.x - b.x, s.z - b.z);
+    if (s.drift && s.z > -sim.track.L + 40) {              // radeau emporté par le courant
+      s.z -= sim.track.current(s.z) * 0.7 * dt; s.x = sim.track.cx(s.z) + s.off;
+    }
+    if (s.urgent) {                                        // appel de détresse : le compte à rebours démarre à l'approche
+      if (!s.started && dist < 80) { s.started = true; sim.events.push({ type: 'sos', id: s.id, time: s.urgent }); }
+      if (s.started) { s.timer -= dt; if (s.timer <= 0) { s.state = 'gone'; sim.events.push({ type: 'gone', id: s.id }); continue; } }
+    }
     if (s.cd > 0) { s.cd -= dt; continue; }
-    if (Math.abs(s.x - b.x) > CFG.PICKUP_R || Math.hypot(s.x - b.x, s.z - b.z) > CFG.PICKUP_R) continue;
+    if (s.hold) {                                          // sur un toit : il faut s'arrêter à proximité
+      if (dist < 6.6 && Math.abs(b.vf) < 5) s.prog += dt / 1.1; else s.prog = Math.max(0, s.prog - dt * 0.8);
+      if (s.prog < 1) continue;
+    } else if (dist > CFG.PICKUP_R) continue;
     const seat = sim.seats.indexOf(null);
     s.fromX = s.x; s.fromZ = s.z;
     if (seat >= 0) {

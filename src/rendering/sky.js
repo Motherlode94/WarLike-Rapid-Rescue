@@ -5,12 +5,22 @@ export const PALETTES = {
   day: {
     zenith: 0x2f7fd0, horizon: 0xcfe6f3, sun: 0xfff4dc, sunDir: [0.35, 0.82, 0.3], fog: 0xcfe6f3,
     hemiSky: 0xdfeeff, hemiGround: 0x8a5a40, hemiInt: 1.15, sunInt: 2.3,
-    waterDeep: 0x0d5f80, waterShallow: 0x45c4c6, wall: 0xc9703f,
+    waterDeep: 0x0d5f80, waterShallow: 0x45c4c6, wall: 0xc9703f, fogNear: 110, fogFar: 420, cover: 0.5, cloud: 0xffffff,
   },
   golden: {
     zenith: 0x3f6fb8, horizon: 0xffdcae, sun: 0xffc98a, sunDir: [-0.55, 0.42, -0.5], fog: 0xf6dab6,
     hemiSky: 0xffe2c4, hemiGround: 0x7a4a34, hemiInt: 1.05, sunInt: 2.5,
-    waterDeep: 0x12586c, waterShallow: 0x5bbcae, wall: 0xd9783c,
+    waterDeep: 0x12586c, waterShallow: 0x5bbcae, wall: 0xd9783c, fogNear: 110, fogFar: 420, cover: 0.5, cloud: 0xfff0dc,
+  },
+  overcast: {                                    // ville inondée : ciel bas, eau boueuse
+    zenith: 0x74869a, horizon: 0xc5cdd3, sun: 0xe9edf0, sunDir: [0.3, 0.75, 0.45], fog: 0xbfc8ce,
+    hemiSky: 0xe6edf2, hemiGround: 0x6f6a62, hemiInt: 1.35, sunInt: 1.5,
+    waterDeep: 0x3a5a52, waterShallow: 0x86a084, wall: 0x8c9196, fogNear: 80, fogFar: 340, cover: 0.34, cloud: 0xe2e6e9,
+  },
+  storm: {                                       // archipel : nuit d'orage
+    zenith: 0x1f2a38, horizon: 0x5c6976, sun: 0xb9cbe0, sunDir: [-0.3, 0.7, 0.4], fog: 0x56636f,
+    hemiSky: 0xa9bccf, hemiGround: 0x3d4a3a, hemiInt: 1.15, sunInt: 1.0,
+    waterDeep: 0x10343f, waterShallow: 0x2f7a80, wall: 0x47604c, fogNear: 60, fogFar: 270, cover: 0.26, cloud: 0x39444f,
   },
 };
 
@@ -23,8 +33,8 @@ void main(){
 }`;
 const FRAG = /* glsl */`
 precision highp float;
-uniform vec3 uZenith, uHorizon, uSunDir, uSunCol;
-uniform float uTime;
+uniform vec3 uZenith, uHorizon, uSunDir, uSunCol, uCloudCol;
+uniform float uTime, uCover;
 varying vec3 vDir;
 float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p){ vec2 i = floor(p), f = fract(p), u = f*f*(3.0-2.0*f);
@@ -38,8 +48,8 @@ void main(){
   col += uSunCol * (pow(s, 400.0) * 1.2 + pow(s, 10.0) * 0.16);
   #ifdef CLOUDS
     vec2 uv = d.xz / (d.y + 0.15) * 1.3 + vec2(uTime * 0.012, uTime * 0.004);
-    float c = smoothstep(0.50, 0.78, fbm(uv)) * smoothstep(0.03, 0.28, d.y);
-    col = mix(col, mix(uHorizon, vec3(1.0), 0.75), c * 0.85);
+    float c = smoothstep(uCover, uCover + 0.28, fbm(uv)) * smoothstep(0.03, 0.28, d.y);
+    col = mix(col, mix(uHorizon, uCloudCol, 0.75), c * 0.85);
   #endif
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
@@ -48,7 +58,7 @@ void main(){
 export function createSky() {
   const uniforms = {
     uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() },
-    uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uTime: { value: 0 },
+    uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uTime: { value: 0 }, uCover: { value: 0.5 }, uCloudCol: { value: new THREE.Color(0xffffff) },
   };
   const mat = new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: FRAG, side: THREE.BackSide, depthWrite: false, depthTest: false, defines: {} });
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(10, 24, 12), mat);
@@ -58,6 +68,7 @@ export function createSky() {
     setPalette(p) {
       uniforms.uZenith.value.set(p.zenith); uniforms.uHorizon.value.set(p.horizon);
       uniforms.uSunCol.value.set(p.sun); uniforms.uSunDir.value.set(...p.sunDir).normalize();
+      uniforms.uCover.value = p.cover; uniforms.uCloudCol.value.set(p.cloud);
     },
     setQuality(q) { if (q.clouds) mat.defines.CLOUDS = 1; else delete mat.defines.CLOUDS; mat.needsUpdate = true; },
     update(t, camera) { uniforms.uTime.value = t; mesh.position.copy(camera.position); },

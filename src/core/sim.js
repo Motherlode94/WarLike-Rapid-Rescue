@@ -7,11 +7,15 @@ import { makeBoat, stepBoat } from '../boat/boatSim.js';
 import { collideBoat } from '../physics/collide.js';
 import { stepTow } from '../towing/towSim.js';
 import { makeSurvivors, stepPickup, stepZones } from '../rescue/rescueSim.js';
+import { LEVELS } from '../world/levels.js';
+import { stepThings } from '../world/thingsSim.js';
 
-export function createSim(seed = CFG.CLASSIC_SEED) {
-  const track = makeTrack(seed), world = generateWorld(track, seed);
+export function createSim(seed = CFG.CLASSIC_SEED, levelId = 'canyon') {
+  const level = LEVELS[levelId] || LEVELS.canyon;
+  const track = makeTrack(seed, level.track || null), world = generateWorld(track, seed, level);
   return {
-    seed, track, world, time: 0, state: 'play', finishT: 0, saved: 0, events: [],
+    seed, level, track, world, time: 0, state: 'play', finishT: 0, saved: 0, events: [],
+    colliders: world.circles.concat(world.dyn), bonus: 0, combo: 0, dogs: 0, waves: [], waveT: 6,
     boat: makeBoat(track), survivors: makeSurvivors(world), chain: [], seats: new Array(CFG.SEATS).fill(null),
   };
 }
@@ -27,12 +31,13 @@ export function stepSim(sim, input, dt) {
 
   stepBoat(b, finishing ? IDLE : input, sim.track, dt);
   if (finishing) { b.vx *= 1 - Math.min(1, 2 * dt); b.vz *= 1 - Math.min(1, 2 * dt); }
-  collideBoat(b, sim.track, sim.world.circles, sim.events);
+  if (!finishing) stepThings(sim, dt);
+  collideBoat(b, sim.track, sim.colliders, sim.events);
   if (b.hull <= 0) { sim.state = 'sunk'; sim.events.push({ type: 'sunk' }); return; }
 
   stepPickup(sim, dt);
   const fx = -Math.sin(b.h), fz = -Math.cos(b.h);
-  stepTow(sim.chain, { x: b.x - fx * 3.1, z: b.z - fz * 3.1 }, sim.track, sim.world.circles, dt, sim.events);
+  stepTow(sim.chain, { x: b.x - fx * 3.1, z: b.z - fz * 3.1 }, sim.track, sim.colliders, dt, sim.events);
   stepZones(sim);
 
   if (sim.state === 'finishing') {
@@ -42,7 +47,7 @@ export function stepSim(sim, input, dt) {
 }
 
 export function counts(sim) {
-  let aboard = 0, water = 0;
+  let aboard = 0, water = 0; const seats = sim.seats.length;
   for (const s of sim.survivors) { if (s.state === 'aboard') aboard++; else if (s.state === 'water') water++; }
-  return { aboard, towed: sim.chain.length, water, saved: sim.saved };
+  return { aboard, towed: sim.chain.length, water, saved: sim.saved, seats };
 }

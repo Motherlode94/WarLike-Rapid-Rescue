@@ -13,10 +13,11 @@ export function createHud() {
   return {
     show(v) { $('hud').hidden = !v; },
     toast(text) { const el = $('toast'); el.textContent = text; el.style.opacity = 1; toastT = 2.6; },
+    flashWhite() { const f = $('bolt'); f.style.transition = 'none'; f.style.opacity = 0.75; requestAnimationFrame(() => { f.style.transition = 'opacity .45s'; f.style.opacity = 0; }); },
     flash() { const f = $('flash'); f.style.transition = 'none'; f.style.opacity = 0.9; requestAnimationFrame(() => { f.style.transition = 'opacity .5s'; f.style.opacity = 0; }); },
     update(sim, dt) {
       const c = counts(sim), b = sim.boat;
-      set('nSaved', c.saved); set('nAb', c.aboard); set('nTow', c.towed); set('nSea', c.water);
+      set('nSaved', c.saved); set('nSeats', c.seats); set('nAb', c.aboard); set('nTow', c.towed); set('nSea', c.water);
       set('time', fmtTime(sim.time)); set('speed', Math.round(Math.abs(b.vf) * CFG.KMH));
       $('nSaved').parentElement.classList.toggle('ok', c.saved >= OBJECTIVE);
       const p = progress(sim) * 100;

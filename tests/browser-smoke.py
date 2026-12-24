@@ -40,7 +40,7 @@ async def main():
 
         # PC : partie complète au pilote automatique, en accéléré
         page = await session(b, url, 'pc', errors, 'high', viewport={'width': 1280, 'height': 720})
-        await page.click('#playClassic')
+        await page.click('.lvl[data-level=canyon]')
         await page.evaluate("""async () => { const { botInput } = await import('./tests/bot.mjs'); const mem = {}; __rr.override = s => botInput(s, mem); __rr.timeScale = 6; }""")
         shots = 0
         for i in range(240):
@@ -56,11 +56,28 @@ async def main():
         await page.screenshot(path=f'{OUT}/pc-end.jpg', type='jpeg', quality=80)
         print('partie PC :', res)
         assert res['state'] == 'end' and res['sim'] == 'done', 'la partie automatique ne se termine pas'
-        # pause, paramètres, parcours aléatoire
+        # niveaux 2 et 3 : partie complète au pilote automatique, captures des mécaniques
+        for level in ('city', 'storm'):
+            await page.evaluate(f"__rr.quit(); __rr.play('{level}'); __rr.timeScale = 6")
+            n = 0
+            for i in range(260):
+                await page.wait_for_timeout(1000)
+                st = await page.evaluate("({ s: __rr.state, t: __rr.sim.time })")
+                if st['s'] == 'end': break
+                if n < 7 and st['t'] > 6 + n * 11:
+                    await page.evaluate("__rr.timeScale = 1"); await page.wait_for_timeout(350)
+                    await page.screenshot(path=f'{OUT}/pc-{level}-{n}.jpg', type='jpeg', quality=85); n += 1
+                    await page.evaluate("__rr.timeScale = 6")
+            await page.wait_for_timeout(2000)
+            res = await page.evaluate("({ state: __rr.state, sim: __rr.sim.state, saved: __rr.sim.saved, hull: __rr.sim.boat.hull, time: __rr.sim.time, bonus: __rr.sim.bonus })")
+            print(f'partie {level} :', res)
+            assert res['state'] == 'end' and res['sim'] == 'done', f'{level} : la partie automatique ne se termine pas'
+        await page.evaluate("__rr.override = null; __rr.timeScale = 1")
+        # pause, paramètres, niveau suivant
         await page.click('#next'); await page.wait_for_timeout(1500)
         await page.keyboard.down('ArrowUp'); await page.wait_for_timeout(2500); await page.keyboard.up('ArrowUp')
-        assert await page.evaluate("__rr.sim.boat.vf > 3 && __rr.sim.seed !== 94"), 'clavier ou parcours aléatoire inopérant'
-        await page.screenshot(path=f'{OUT}/pc-random.jpg', type='jpeg', quality=85)
+        assert await page.evaluate("__rr.sim.boat.vf > 3 && __rr.sim.level.id === 'canyon'"), 'clavier ou bouton « niveau suivant » inopérant'
+        await page.screenshot(path=f'{OUT}/pc-next.jpg', type='jpeg', quality=85)
         await page.keyboard.press('Escape'); await page.wait_for_timeout(300)
         assert await page.evaluate("__rr.state") == 'pause', 'pause inopérante'
         await page.click('#pauseSettings'); await page.wait_for_timeout(200); await page.screenshot(path=f'{OUT}/pc-settings.jpg', type='jpeg', quality=80)
@@ -72,7 +89,7 @@ async def main():
         # Mobile émulé : portrait puis paysage, commandes tactiles
         for name, vp in (('portrait', {'width': 412, 'height': 915}), ('paysage', {'width': 915, 'height': 412})):
             page = await session(b, url, name, errors, 'medium', viewport=vp, has_touch=True, is_mobile=True, device_scale_factor=2)
-            await page.tap('#playClassic'); await page.wait_for_timeout(500)
+            await page.tap('.lvl[data-level=canyon]'); await page.wait_for_timeout(500)
             cdp = await page.context.new_cdp_session(page)
             x, y = vp['width'] - 60, vp['height'] - 60      # bouton des gaz
             await cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': x, 'y': y, 'id': 1}]})

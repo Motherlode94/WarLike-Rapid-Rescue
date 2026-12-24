@@ -2,8 +2,9 @@
 // Aucune dépendance au rendu : utilisable dans les tests.
 import { CFG } from '../core/config.js';
 import { makeRng } from '../core/rng.js';
+import { planLevel, realizeLevel } from './levels.js';
 
-export function generateWorld(track, seed = track.seed) {
+export function generateWorld(track, seed = track.seed, level = null) {
   const r = makeRng(seed * 31 + 7);
   const { L, cx, hw, midZ, endZ } = track;
 
@@ -14,11 +15,13 @@ export function generateWorld(track, seed = track.seed) {
       dock: { x: cx(endZ), z: endZ - CFG.ZONE_R_END - 4, along: 'x' } },
   ];
 
+  const plan = level ? planLevel(level, track) : [];
+  const reserved = z => plan.some(p => p.clear && Math.abs(z - p.z) < p.clear);
   const obstacles = [], circles = [];
   const add = o => { obstacles.push(o); for (const c of o.circles) circles.push(c); };
   let z = -70;
   while (z > -L + 30) {
-    if (Math.abs(z - midZ) > 36) {
+    if (Math.abs(z - midZ) > 36 && !reserved(z)) {
       const w = hw(z), c = cx(z), k = r();
       if (w > 15.5 && k < 0.22) {                       // îlot au milieu d'une section large
         const rad = 3.4 + r() * 1.4, x = c + (r() * 2 - 1) * 1.5;
@@ -53,6 +56,7 @@ export function generateWorld(track, seed = track.seed) {
     for (let tries = 0; tries < 40; tries++) {
       sz = -90 - i * (L - 170) / (CFG.TOTAL - 1) + (r() - 0.5) * 24;
       if (Math.abs(sz - midZ) < 26) sz += sz > midZ ? 22 : -22;
+      if (plan.some(p => p.clear && Math.abs(sz - p.z) < Math.min(p.clear, 12))) continue;
       x = cx(sz) + (r() * 2 - 1) * (hw(sz) - 3.4);
       if (circles.every(o => Math.hypot(o.x - x, o.z - sz) > o.r + 3.2)) break;
     }
@@ -62,7 +66,8 @@ export function generateWorld(track, seed = track.seed) {
               hair: Math.floor(looks() * 5), hat: looks() < 0.25, scale: 0.92 + looks() * 0.16 },
     });
   }
-  return { zones, obstacles, circles, survivors };
+  const extra = level ? realizeLevel(level, track, plan, makeRng(seed * 17 + 3), circles, survivors) : { things: [], dyn: [] };
+  return { zones, obstacles, circles, survivors, things: extra.things, dyn: extra.dyn };
 }
 
 // Emplacement d'un survivant débarqué sur le ponton d'une zone.

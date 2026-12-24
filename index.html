@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>WarLike — Rapid Rescue</title>
-<meta name="claude:search" content="WarLike Rapid Rescue, version 0.2 d'un jeu de sauvetage nautique en 3D. Le joueur pilote un bateau de secours dans un canyon, récupère des naufragés à bord ou sur des bouées remorquées, évite rochers, troncs et îlots, et les débarque dans les zones sûres. Jeu d'arcade casual en vue à la troisième personne, jouable au clavier, au tactile ou à la manette, avec parcours classique ou aléatoire.">
+<meta name="claude:search" content="WarLike Rapid Rescue, version 0.3 d'un jeu de sauvetage nautique en 3D. Le joueur pilote un bateau de secours dans un canyon, récupère des naufragés à bord ou sur des bouées remorquées, évite rochers, troncs et îlots, et les débarque dans les zones sûres. Jeu d'arcade casual en vue à la troisième personne, jouable au clavier, au tactile ou à la manette. Trois niveaux au choix : canyon, ville inondée, archipel en tempête.">
 <meta name="theme-color" content="#0d1b24">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -22,10 +22,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 <style>
 #c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #flash{position:fixed;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 120px 30px var(--danger)}
+#bolt{position:fixed;inset:0;pointer-events:none;opacity:0;background:#eaf4ff}
 #fatal{position:fixed;inset:auto 16px 16px 16px;background:var(--danger);color:#fff;padding:12px 16px;border-radius:12px;z-index:9}
 </style>
 <canvas id="c"></canvas>
 <div id="flash"></div>
+<div id="bolt"></div>
 <div id="fatal" hidden></div>
 
 <style>
@@ -83,7 +85,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   <div id="prog"><div id="progFill"></div><div id="progMid"></div><div id="progBoat"></div></div>
   <div class="pill" id="hl">
     <div class="saved">Sauvés <b id="nSaved">0</b> / <span id="nObj">9</span></div>
-    <div class="row"><span>À bord <b id="nAb">0</b>/3</span><span>Remorqués <b id="nTow">0</b></span></div>
+    <div class="row"><span>À bord <b id="nAb">0</b>/<span id="nSeats">3</span></span><span>Remorqués <b id="nTow">0</b></span></div>
     <div class="row"><span>À l'eau <b id="nSea">14</b></span></div>
     <div class="lbl">Coque</div>
     <div id="hullbar"><div id="hullfill"></div></div>
@@ -98,7 +100,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 <style>
 .ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(rgba(13,27,36,.25),rgba(13,27,36,.78));padding:14px;overflow:auto}
-.card{background:var(--ink);border-radius:18px;padding:22px 24px;max-width:470px;width:100%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.45);border-top:5px solid var(--accent);max-height:100%;overflow:auto}
+.card{background:var(--ink);border-radius:18px;padding:22px 24px;max-width:520px;width:100%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.45);border-top:5px solid var(--accent);max-height:100%;overflow:auto}
 .brand{font-size:12px;letter-spacing:.25em;text-transform:uppercase;color:var(--accent);font-weight:700}
 .card h1{margin:4px 0 2px;font-size:38px;line-height:1.05;letter-spacing:-.01em}
 .card h2{margin:4px 0 10px;font-size:26px}
@@ -111,6 +113,14 @@ button{font:inherit;color:inherit;cursor:pointer}
 .go small{display:block;font-weight:500;font-size:12px;opacity:.75}
 .keys{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;text-align:left;margin:12px auto 0;width:fit-content;font-size:13px;color:var(--muted)}
 .keys b{color:var(--text)}
+.levels{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}
+.lvl{position:relative;text-align:left;border:2px solid var(--line);background:rgba(255,255,255,.04);border-radius:14px;padding:10px 12px 10px 46px;min-height:86px}
+.lvl:hover,.lvl:focus-visible{border-color:var(--accent);background:rgba(255,122,26,.12)}
+.lvl b{display:block;font-size:16px}.lvl small{display:block;color:var(--muted);font-size:12px;line-height:1.25;margin:2px 0 5px}
+.lvlNum{position:absolute;left:10px;top:10px;width:27px;height:27px;border-radius:50%;background:var(--accent);color:#1a0d00;font-weight:800;text-align:center;line-height:27px}
+.lvl.rnd .lvlNum{background:transparent;color:var(--text);border:2px solid var(--line);line-height:23px}
+.lvlBest{font-size:12px;color:var(--accent);font-variant-numeric:tabular-nums}
+@media (max-width:420px){.levels{grid-template-columns:1fr}.lvl{min-height:0}}
 #best,#storageWarn{font-size:13px}#storageWarn{color:var(--accent)}
 .set{text-align:left;margin-top:12px}
 .set .lbl{margin:10px 0 4px}
@@ -129,19 +139,20 @@ button{font:inherit;color:inherit;cursor:pointer}
   <div class="card">
     <div class="brand">WarLike Gaming</div>
     <h1>Rapid Rescue</h1>
-    <div class="ver">Version 0.2 — Canyon</div>
+    <div class="ver">Version 0.3 — choisissez un niveau</div>
     <p>Récupérez les naufragés, déposez-les au poste de secours ou à l'arrivée. Trois places à bord, les suivants sont remorqués sur des bouées.</p>
-    <div class="btns">
-      <button class="go" id="playClassic">Jouer<small>Canyon classique</small></button>
-      <button class="go alt" id="playRandom">Parcours aléatoire<small>expérimental</small></button>
-      <button class="go alt" id="openSettings">Paramètres</button>
+    <div class="levels" id="levels">
+      <button class="lvl" data-level="canyon"><span class="lvlNum">1</span><b>Canyon</b><small>Rapides, rochers et passages étroits</small><span class="lvlBest"></span></button>
+      <button class="lvl" data-level="city"><span class="lvlNum">2</span><b>Ville inondée</b><small>Toits, écluses, tourbillons, câbles tombés</small><span class="lvlBest"></span></button>
+      <button class="lvl" data-level="storm"><span class="lvlNum">3</span><b>Archipel en tempête</b><small>Vagues, foudre, requins, tremplins</small><span class="lvlBest"></span></button>
+      <button class="lvl rnd" data-level="random"><span class="lvlNum">?</span><b>Parcours aléatoire</b><small>Un canyon différent à chaque partie</small><span class="lvlBest"></span></button>
     </div>
+    <div class="btns"><button class="go alt" id="openSettings">Paramètres</button></div>
     <div class="keys">
       <b>Z Q S D / flèches</b><span>gaz, frein, direction</span>
       <b>Échap / P</b><span>pause</span>
       <b>Tactile</b><span>joystick, boutons ou glissement</span>
     </div>
-    <p id="best"></p>
     <p id="storageWarn" hidden>Sauvegarde indisponible ici : paramètres et records ne seront pas conservés.</p>
   </div>
 </div>
@@ -188,7 +199,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <p id="eInfo"></p>
     <div class="btns">
       <button class="go" id="again">Rejouer ce parcours</button>
-      <button class="go alt" id="next">Nouveau parcours aléatoire</button>
+      <button class="go alt" id="next">Niveau suivant</button>
       <button class="go alt" id="endQuit">Menu principal</button>
     </div>
   </div>

@@ -16,16 +16,17 @@ export function createMenus(save, handlers) {
   const vol = $('vol'); vol.value = Math.round(save.settings.volume * 100);
   vol.addEventListener('input', () => { save.settings.volume = vol.value / 100; handlers.onSetting('volume'); });
   const on = (id, fn) => $(id).addEventListener('click', fn);
-  on('playClassic', () => handlers.onPlay('classic')); on('playRandom', () => handlers.onPlay('random'));
+  document.querySelectorAll('.lvl').forEach(b => b.addEventListener('click', () => handlers.onPlay(b.dataset.level)));
   on('openSettings', () => { back = 'menu'; show('settings'); }); on('pauseSettings', () => { back = 'pause'; show('settings'); });
   on('closeSettings', () => show(back));
   on('resume', () => handlers.onResume()); on('restart', () => handlers.onRestart()); on('quit', () => handlers.onQuit());
-  on('again', () => handlers.onRestart()); on('next', () => handlers.onPlay('random')); on('endQuit', () => handlers.onQuit());
+  on('again', () => handlers.onRestart()); on('next', () => handlers.onNext()); on('endQuit', () => handlers.onQuit());
   refreshSeg();
 
   return {
     show, hide() { show(null); },
-    setBest(best) { $('best').textContent = best.classic || best.random ? `Records — classique : ${best.classic} · aléatoire : ${best.random}` : ''; },
+    // Sélecteur de niveaux : étoiles et record de chaque niveau
+    setBest(sv) { document.querySelectorAll('.lvl').forEach(b => { const k = b.dataset.level, st = sv.stars[k] || 0; b.querySelector('.lvlBest').textContent = sv.best[k] ? `${'★'.repeat(st)}${'☆'.repeat(3 - st)}  ${sv.best[k]} pts` : 'Pas encore joué'; }); },
     setStorageWarning(v) { $('storageWarn').hidden = !v; },
     showEnd(r, info) {
       $('eTitle').textContent = r.sunk ? 'Bateau coulé' : r.success ? (r.stars === 3 ? 'Sauvetage parfait' : 'Mission réussie') : 'Objectif non atteint';

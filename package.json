@@ -1,6 +1,6 @@
 {
   "name": "warlike-rapid-rescue",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "WarLike — Rapid Rescue : jeu de sauvetage nautique 3D, Web-first, sans étape de build.",

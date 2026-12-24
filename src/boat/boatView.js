@@ -5,7 +5,7 @@ import { waveHeight } from '../water/water.js';
 import { clamp } from '../core/config.js';
 
 // Places des survivants, en coordonnées locales du bateau (l'avant est vers -z).
-export const SEATS_LOCAL = [[-0.52, 0.62, -0.7], [0.52, 0.62, -0.7], [0, 0.62, -1.9]];
+export const SEATS_LOCAL = [[-0.52, 0.62, -0.7], [0.52, 0.62, -0.7], [0, 0.62, -1.9], [-0.6, 0.62, 0.15], [0.6, 0.62, 0.15]];
 export const DECK_Y = 0.5;
 
 const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.7, ...o });
@@ -64,6 +64,10 @@ export function createBoatView(scene) {
   const prop = new THREE.Group(); prop.position.set(0, -0.72, 0.4); motor.add(prop);
   for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.1, 0.03), std(0x9aa3a8)); b.position.x = 0.14; const piv = new THREE.Group(); piv.rotation.z = i * 2.094; piv.add(b); prop.add(piv); }
 
+  // Flamme du turbo
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.6, 8), new THREE.MeshBasicMaterial({ color: 0xffb020, transparent: true, opacity: 0.85 }));
+  flame.rotation.x = Math.PI / 2; flame.position.set(0, 0.5, 4.3); flame.visible = false; g.add(flame);
+
   const view = {
     group: g,
     update(boat, t, dt, running) {
@@ -73,11 +77,14 @@ export function createBoatView(scene) {
       const hf = waveHeight(boat.x + fx * 2.5, boat.z + fz * 2.5, t), hb = waveHeight(boat.x - fx * 2.5, boat.z - fz * 2.5, t);
       const hl = waveHeight(boat.x - rx * 1.2, boat.z - rz * 1.2, t), hr = waveHeight(boat.x + rx * 1.2, boat.z + rz * 1.2, t);
       const sink = boat.hull <= 0 ? Math.min(1.6, (view._sink = (view._sink || 0) + dt * 0.5)) : (view._sink = 0);
-      g.position.set(boat.x, (hf + hb + hl + hr) * 0.25 + Math.abs(sr) * 0.06 - sink, boat.z);
-      g.rotation.set((hf - hb) / 5 + sr * 0.075 + (boat.thr - sr) * 0.03 - sink * 0.25, boat.h, (hr - hl) / 2.4 + boat.st * 0.2 * Math.abs(sr) + sink * 0.3);
+      const ak = boat.air > 0 ? 1 - boat.air / boat.airT : 0, jump = boat.air > 0 ? 4 * 2.4 * ak * (1 - ak) : 0;      // parabole du saut
+      const lift = boat.lift > 0 ? Math.sin(boat.lift * Math.PI) * 0.9 : 0;                                        // franchissement d'une vague
+      g.position.set(boat.x, (hf + hb + hl + hr) * 0.25 + Math.abs(sr) * 0.06 - sink + jump + lift, boat.z);
+      g.rotation.set((hf - hb) / 5 + sr * 0.075 + (boat.thr - sr) * 0.03 - sink * 0.25 + (boat.air > 0 ? (0.5 - ak) * 0.7 : 0) + lift * 0.25, boat.h, (hr - hl) / 2.4 + boat.st * 0.2 * Math.abs(sr) + sink * 0.3);
       motor.rotation.y = -boat.st * 0.5;
       prop.rotation.z += (running ? 6 + Math.abs(boat.thr) * 40 : 0) * dt;
       radar.rotation.y = t * 2.5;
+      flame.visible = boat.boost > 0; if (flame.visible) flame.scale.set(1, 0.8 + Math.random() * 0.5, 1);
       beacon.material.emissiveIntensity = Math.sin(t * 9) > 0 ? 2.2 : 0.15;
     },
     seatWorld(i, out) { return g.localToWorld(out.set(SEATS_LOCAL[i][0], SEATS_LOCAL[i][1], SEATS_LOCAL[i][2])); },

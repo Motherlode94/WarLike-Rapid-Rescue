@@ -18,18 +18,26 @@ Un seul fichier HTML : bateau pilotable, canyon, naufragés, bouées remorquées
 | RR.10 Multiplateforme | Tactile, clavier, souris pour les menus, manette, trois profils graphiques + auto, résolution dynamique, manifeste et service worker, dépendances locales, sauvegardes | Écrit. **Validation sur appareils à faire** |
 | Tests | 11 tests de simulation, pilote automatique sur 8 parcours, test navigateur PC et mobile émulé | Fait |
 
-## À valider avant de considérer la v0.2 comme certifiée
+## v0.3 — niveaux et mécaniques (publié)
+
+- Sélecteur de niveaux sur l'écran d'accueil, avec étoiles et record par niveau.
+- Niveau 2, Ville inondée : piles de pont, naufragés sur les toits, écluses, tourbillons, conduites éclatées, câbles électriques, voitures à la dérive, trousses de réparation, turbo, chiens à sauver.
+- Niveau 3, Archipel en tempête : slalom, rafales, foudre, tremplins et récifs, requins, brume, banc supplémentaire, radeaux à la dérive, appels de détresse, vagues géantes.
+- Thèmes de décor (ville, archipel), ambiances lumineuses (couvert, orage), pluie.
+- 15 tests de simulation ; les trois niveaux sont terminés par le pilote automatique, sous Node et dans Chrome.
+
+## À valider avant de considérer la v0.2 et la v0.3 comme certifiées
 
 1. Essai sur au moins deux téléphones Android réels (un milieu de gamme, un entrée de gamme) : commandes, lisibilité, 30 images par seconde minimum.
 2. Installation PWA et lancement hors ligne sur Android.
 3. Essai avec une manette.
 4. Calibrage des profils graphiques d'après les mesures.
 
-## v0.3 — pistes
+## v0.4 — pistes
 
 - Carburant et ravitaillement (RES.10 d'origine).
 - Météo, courants variables, vagues plus fortes (RES.11).
-- Deuxième environnement : ville inondée.
+- Équilibrage des niveaux 2 et 3 par des joueurs.
 - Modes contre-la-montre et survie.
 - Commandes tactiles repositionnables, retour haptique réglable.
 - Écume réactive au bateau, reflets de la scène en profil élevé.

@@ -27,7 +27,7 @@ export function createStage(canvas) {
 
     setPalette(p) {
       stage.palette = p;
-      scene.fog.color.set(p.fog); sky.setPalette(p);
+      scene.fog.color.set(p.fog); scene.fog.near = p.fogNear; scene.fog.far = p.fogFar; sky.setPalette(p);
       hemi.color.set(p.hemiSky); hemi.groundColor.set(p.hemiGround); hemi.intensity = p.hemiInt;
       sun.color.set(p.sun); sun.intensity = p.sunInt; sunDir.set(...p.sunDir).normalize();
     },

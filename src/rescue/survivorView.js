@@ -19,6 +19,7 @@ const GEO = {
   mark: new THREE.ConeGeometry(0.42, 0.85, 4), pulse: new THREE.RingGeometry(0.85, 1.0, 24),
 };
 const markMat = new THREE.MeshBasicMaterial({ color: 0xffe14d, fog: false });
+const sosMat = new THREE.MeshBasicMaterial({ color: 0xff3b30, fog: false });
 const ease = t => t * t * (3 - 2 * t);
 
 function buildHuman(look) {
@@ -45,8 +46,8 @@ export function createSurvivorViews(scene, sim) {
   const views = sim.survivors.map((s, i) => {
     const h = buildHuman(s.look); root.add(h.g);
     const ring = new THREE.Mesh(GEO.ring, mat(i % 2 ? 0xe63946 : 0xff7a1a)); ring.rotation.x = Math.PI / 2; ring.castShadow = true; root.add(ring);
-    const mark = new THREE.Mesh(GEO.mark, markMat); mark.rotation.x = Math.PI; root.add(mark);
-    const pulse = new THREE.Mesh(GEO.pulse, new THREE.MeshBasicMaterial({ color: 0xffe14d, transparent: true, opacity: 0.6, depthWrite: false }));
+    const mark = new THREE.Mesh(GEO.mark, s.urgent ? sosMat : markMat); mark.rotation.x = Math.PI; root.add(mark);
+    const pulse = new THREE.Mesh(GEO.pulse, new THREE.MeshBasicMaterial({ color: s.urgent ? 0xff3b30 : 0xffe14d, transparent: true, opacity: 0.6, depthWrite: false }));
     pulse.rotation.x = -Math.PI / 2; pulse.renderOrder = 2; root.add(pulse);
     return { ...h, ring, mark, pulse, yaw: s.phase };
   });
@@ -58,18 +59,23 @@ export function createSurvivorViews(scene, sim) {
         const s = sim.survivors[i], v = views[i], g = v.g, w = Math.sin(t * 7 + s.phase), k = ease(s.anim);
         const [aL, aR] = v.arms, [lL, lR] = v.legs;
         const inWater = s.state === 'water';
-        v.mark.visible = v.pulse.visible = inWater; v.ring.visible = s.state === 'towed';
+        g.visible = s.state !== 'gone';
+        v.mark.visible = inWater; v.pulse.visible = inWater && !s.hold; v.ring.visible = s.state === 'towed';
+        if (!g.visible) continue;
         aL.rotation.set(0, 0, 0); aR.rotation.set(0, 0, 0); lL.rotation.set(0, 0, 0); lR.rotation.set(0, 0, 0);
         g.rotation.set(0, 0, 0);
 
         if (inWater) {                                   // nage sur place et appelle au secours
           const wy = waveHeight(s.x, s.z, t);
-          g.position.set(s.x, wy - 0.42 + Math.sin(t * 2.4 + s.phase) * 0.06, s.z);
+          // dans l'eau, debout sur un toit, ou assis sur un radeau
+          g.position.set(s.x, s.hold ? 2.05 : s.drift ? wy + 0.42 : wy - 0.42 + Math.sin(t * 2.4 + s.phase) * 0.06, s.z);
           v.yaw += Math.atan2(Math.sin(Math.atan2(boat.x - s.x, boat.z - s.z) - v.yaw), Math.cos(Math.atan2(boat.x - s.x, boat.z - s.z) - v.yaw)) * Math.min(1, 3 * dt);
           g.rotation.y = v.yaw;
           aL.rotation.z = -2.6 + w * 0.45; aR.rotation.z = 2.6 + Math.sin(t * 7 + s.phase + 1.4) * 0.45;   // bras levés qui s'agitent
-          lL.rotation.x = w * 0.5; lR.rotation.x = -w * 0.5;
-          v.mark.position.set(s.x, 2.9 + Math.sin(t * 4 + s.phase) * 0.25, s.z); v.mark.rotation.y = t * 2;
+          if (s.drift) lL.rotation.x = lR.rotation.x = 1.45; else if (!s.hold) { lL.rotation.x = w * 0.5; lR.rotation.x = -w * 0.5; }
+          const blink = s.urgent && s.started ? Math.sin(t * (6 + (s.urgent - s.timer))) > -0.2 : true;        // la balise clignote de plus en plus vite
+          v.mark.visible = blink; v.mark.scale.setScalar(s.urgent ? 1.5 : 1);
+          v.mark.position.set(s.x, (s.hold ? 5 : 2.9) + Math.sin(t * 4 + s.phase) * 0.25, s.z); v.mark.rotation.y = t * 2;
           const pk = (t * 0.8 + s.phase) % 1; v.pulse.position.set(s.x, 0.14, s.z); v.pulse.scale.setScalar(1 + pk * 2.2); v.pulse.material.opacity = (1 - pk) * 0.7;
         } else if (s.state === 'aboard') {               // hissé à bord puis assis
           boatView.seatWorld(s.seat, v3);

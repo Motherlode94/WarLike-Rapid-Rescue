@@ -1,6 +1,6 @@
 // Service worker : met le jeu en cache pour l'installation PWA et le jeu hors ligne.
 // La liste ASSETS est vérifiée par tests/sim.test.mjs ; changer CACHE à chaque version.
-const CACHE = 'rapid-rescue-0.2.0';
+const CACHE = 'rapid-rescue-0.3.0';
 const ASSETS = [
   './',
   'index.html',
@@ -9,8 +9,6 @@ const ASSETS = [
   'icon-192.png',
   'icon-512.png',
   'vendor/three.module.min.js',
-  'src/main.js',
-  'src/three.js',
   'src/audio/audio.js',
   'src/boat/boatSim.js',
   'src/boat/boatView.js',
@@ -19,6 +17,7 @@ const ASSETS = [
   'src/core/rng.js',
   'src/core/sim.js',
   'src/input/input.js',
+  'src/main.js',
   'src/missions/mission.js',
   'src/physics/collide.js',
   'src/rendering/camera.js',
@@ -28,6 +27,7 @@ const ASSETS = [
   'src/rescue/rescueSim.js',
   'src/rescue/survivorView.js',
   'src/save/save.js',
+  'src/three.js',
   'src/towing/towSim.js',
   'src/towing/towView.js',
   'src/ui/hud.js',
@@ -35,7 +35,10 @@ const ASSETS = [
   'src/water/fx.js',
   'src/water/water.js',
   'src/world/canyonView.js',
+  'src/world/levels.js',
   'src/world/propsView.js',
+  'src/world/thingsSim.js',
+  'src/world/thingsView.js',
   'src/world/track.js',
   'src/world/worldgen.js',
   'src/world/zoneView.js'

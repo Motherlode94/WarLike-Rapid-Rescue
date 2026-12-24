@@ -69,6 +69,7 @@ export function createFx(scene) {
     update(boat, t, dt, active) {
       const fx_ = -Math.sin(boat.h), fz = -Math.cos(boat.h), rx = Math.cos(boat.h), rz = -Math.sin(boat.h);
       shadow.position.set(boat.x + 0.6, 0.13, boat.z + 0.4); shadow.rotation.y = boat.h;
+      if (boat.air > 0) active = false;                    // pas de sillage en l'air
       const sp = Math.abs(boat.vf);
       // sillage en V : deux traînées qui s'écartent de la poupe
       puffT -= dt;

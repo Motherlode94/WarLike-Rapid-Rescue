@@ -53,6 +53,11 @@ export function createAudio() {
       else if (name === 'win') [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.3, 'sine', 0.14, i * 0.13));
       else if (name === 'sunk') tone(220, 0.9, 'sawtooth', 0.14, 0, -160);
       else if (name === 'splash') burst(0.25, 0.25, 1400);
+      else if (name === 'turbo') { burst(0.5, 0.3, 700); tone(220, 0.5, 'sawtooth', 0.12, 0, 440); }
+      else if (name === 'zap') { tone(1200, 0.18, 'square', 0.1, 0, -900); burst(0.15, 0.3, 3000); }
+      else if (name === 'thunder') { burst(1.1, 0.6, 140); burst(0.2, 0.4, 2500); }
+      else if (name === 'jump') tone(300, 0.35, 'triangle', 0.14, 0, 500);
+      else if (name === 'sos') [0, 0.22, 0.44].forEach(w => tone(980, 0.12, 'square', 0.09, w));
     },
   };
   return api;

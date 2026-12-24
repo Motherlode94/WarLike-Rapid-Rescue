@@ -7,6 +7,7 @@ export function stepTow(chain, anchor, track, circles, dt, events) {
   const SEG = CFG.SEG;
   for (let i = 0; i < chain.length; i++) {
     const s = chain[i], x0 = s.x, z0 = s.z;
+    if (s.air > 0) s.air -= dt;
     const damp = Math.exp(-1.5 * dt);
     let x = s.x + s.vx * damp * dt, z = s.z + s.vz * damp * dt;
 
@@ -28,6 +29,7 @@ export function stepTow(chain, anchor, track, circles, dt, events) {
 
     let lost = false;
     for (const o of circles) {
+      if (o.low && s.air > 0) continue;
       const ox = x - o.x, oz = z - o.z, min = o.r + CFG.BUOY_R;
       if (Math.abs(ox) > min || Math.abs(oz) > min) continue;
       const od = Math.hypot(ox, oz);

@@ -114,6 +114,7 @@ export function createWater(scene) {
       if (segs > 1) mat.defines.WAVES = 1; else delete mat.defines.WAVES;
       mat.needsUpdate = true;
     },
+    setFog(near, far) { uniforms.uFogNear.value = near; uniforms.uFogFar.value = far; },
     update(t, x, z) {
       uniforms.uTime.value = t;
       if (mesh) mesh.position.set(Math.round(x / cell) * cell, 0, Math.round(z / cell) * cell);   // suit le bateau, calé sur la grille

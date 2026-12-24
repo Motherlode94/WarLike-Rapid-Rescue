@@ -15,6 +15,8 @@ import { createTowView } from '../towing/towView.js';
 import { buildCanyon } from '../world/canyonView.js';
 import { buildProps } from '../world/propsView.js';
 import { buildZones } from '../world/zoneView.js';
+import { buildThings } from '../world/thingsView.js';
+import { LEVELS, LEVEL_ORDER } from '../world/levels.js';
 import { createInput } from '../input/input.js';
 import { createAudio } from '../audio/audio.js';
 import { loadSave, storeSave } from '../save/save.js';
@@ -28,8 +30,9 @@ export function startGame() {
   const water = createWater(scene), fx = createFx(scene), boatView = createBoatView(scene), tow = createTowView(scene);
   const cam = createFollowCamera(stage.camera), audio = createAudio(), hud = createHud();
 
-  let state = 'menu', mode = 'classic', seed = CFG.CLASSIC_SEED, sim = null, t = 0, autoQuality = defaultQuality();
-  let worldSeed = null, worldQuality = null, canyon = null, props = null, zones = null, survivors = null;
+  let state = 'menu', mode = 'canyon', seed = CFG.CLASSIC_SEED, sim = null, t = 0, autoQuality = defaultQuality();
+  let worldKey = null, canyon = null, props = null, zones = null, survivors = null, things = null, fogK = 0;
+  const levelId = () => (mode === 'random' ? 'canyon' : mode);
 
   const input = createInput(() => { if (state === 'play') pause(); else if (state === 'pause') resume(); });
   const persist = () => menus.setStorageWarning(!storeSave(save));
@@ -44,45 +47,52 @@ export function startGame() {
 
   // Construit (ou réutilise) le décor du parcours courant, puis relance la simulation.
   function buildWorld(keepSim) {
-    if (!keepSim) sim = createSim(seed);
-    if (worldSeed !== seed || worldQuality !== stage.qualityName) {
+    if (!keepSim) sim = createSim(seed, levelId());
+    const key = `${mode}:${seed}:${stage.qualityName}`, level = sim.level;
+    if (worldKey !== key) {
       for (const g of [canyon, props, zones && zones.group]) if (g) disposeTree(g);
-      const palette = seed === CFG.CLASSIC_SEED || seed % 2 ? PALETTES.day : PALETTES.golden;
+      const palette = mode === 'random' ? (seed % 2 ? PALETTES.day : PALETTES.golden) : PALETTES[level.palette];
       stage.setPalette(palette); water.setTrack(sim.track); water.setPalette(palette, scene.fog);
-      canyon = buildCanyon(sim.track, stage.quality); props = buildProps(sim.world, sim.track); zones = buildZones(sim.world);
+      canyon = buildCanyon(sim.track, stage.quality, level.theme); props = buildProps(sim.world, sim.track, level.theme); zones = buildZones(sim.world);
       scene.add(canyon, props, zones.group); fx.setObstacles(sim.world.obstacles);
-      worldSeed = seed; worldQuality = stage.qualityName;
+      worldKey = key; survivors && survivors.dispose(); survivors = null;
       hud.setMidTick(sim.track.midZ / (sim.track.endZ + CFG.ZONE_R_END));
     }
-    if (!keepSim || !survivors) { if (survivors) survivors.dispose(); survivors = createSurvivorViews(scene, sim); fx.reset(); cam.snap(sim.boat); }
+    if (!keepSim || !survivors) {
+      if (survivors) survivors.dispose(); survivors = createSurvivorViews(scene, sim);
+      if (things) { things.dispose(); disposeTree(things.group); }
+      things = buildThings(sim, boatView, fx, stage.quality); scene.add(things.group);     // les mécaniques ont un état : reconstruites à chaque partie
+      fx.reset(); cam.snap(sim.boat); fogK = 0;
+    }
   }
 
   function play(newMode) {
     audio.unlock(); mode = newMode;
-    seed = mode === 'classic' ? CFG.CLASSIC_SEED : 1 + Math.floor(Math.random() * 99998);
+    seed = mode === 'random' ? 1 + Math.floor(Math.random() * 99998) : LEVELS[mode].seed;
     if (seed === CFG.CLASSIC_SEED && mode === 'random') seed++;
     begin();
   }
   function begin() {
     buildWorld(false); state = 'play';
     menus.hide(); hud.show(true); input.setMode(save.settings.controls); input.show(true);
-    hud.toast(`Sauvez au moins ${OBJECTIVE} naufragés et rejoignez l'arrivée`);
+    hud.toast(mode === 'city' ? 'Arrêtez-vous près des toits pour embarquer les habitants' : mode === 'storm' ? 'Prenez les vagues de face et visez les tremplins' : `Sauvez au moins ${OBJECTIVE} naufragés et rejoignez l'arrivée`);
   }
   function pause() { state = 'pause'; input.show(false); menus.show('pause'); }
   function resume() { state = 'play'; menus.hide(); input.setMode(save.settings.controls); input.show(true); last = performance.now(); }
-  function quit() { state = 'menu'; hud.show(false); input.show(false); menus.setBest(save.best); menus.show('menu'); }
+  function quit() { state = 'menu'; hud.show(false); input.show(false); menus.setBest(save); menus.show('menu'); }
   function finish() {
     state = 'end'; input.show(false);
-    const r = computeResult(sim), key = mode === 'classic' ? 'classic' : 'random', record = r.score > save.best[key];
+    const r = computeResult(sim), key = mode, record = r.score > (save.best[key] || 0);
     if (record) save.best[key] = r.score;
+    save.stars[key] = Math.max(save.stars[key] || 0, r.stars);
     save.runs++; persist();
     audio.sfx(r.sunk ? 'sunk' : r.success ? 'win' : 'unload');
-    const label = mode === 'classic' ? 'Canyon classique' : `Parcours n° ${seed}`;
+    const label = (mode === 'random' ? `Parcours n° ${seed}` : `${sim.level.num} · ${sim.level.name}`) + (r.bonus ? ` — bonus ${r.bonus}` : '');
     setTimeout(() => { if (state === 'end') menus.showEnd(r, `${label}${record && r.score > 0 ? ' — nouveau record !' : save.best[key] ? ' — record : ' + save.best[key] : ''}`); }, r.sunk ? 1400 : 300);
   }
 
   const menus = createMenus(save, {
-    onPlay: play, onResume: resume, onRestart: () => { audio.unlock(); begin(); }, onQuit: quit,
+    onPlay: play, onNext: () => play(mode === 'random' ? 'random' : LEVEL_ORDER[(LEVEL_ORDER.indexOf(mode) + 1) % LEVEL_ORDER.length]), onResume: resume, onRestart: () => { audio.unlock(); begin(); }, onQuit: quit,
     onSetting(key) {
       if (key === 'quality') applyQuality();
       else if (key === 'controls') input.setMode(save.settings.controls);
@@ -99,6 +109,18 @@ export function startGame() {
       else if (e.type === 'lost') { audio.sfx('lost'); hud.toast('Un naufragé a lâché sa bouée : retournez le chercher'); fx.splash(e.x, e.z, 14, 4); }
       else if (e.type === 'unload') { audio.sfx('unload'); hud.toast(`${e.n} naufragé${e.n > 1 ? 's' : ''} en sécurité`); }
       else if (e.type === 'repair') { audio.sfx('repair'); hud.toast('Poste de secours : coque réparée'); }
+      else if (e.type === 'item') {
+        audio.sfx(e.item === 'turbo' ? 'turbo' : 'repair'); fx.splash(e.x, e.z, 10, 3);
+        hud.toast({ repair: 'Trousse de réparation : coque +25 %', turbo: 'Turbo !', dinghy: 'Banc supplémentaire : deux places de plus à bord', dog: 'Chien sauvé : +150 points' }[e.item]);
+      }
+      else if (e.type === 'shock') { audio.sfx('zap'); hud.flash(); hud.toast('Câble sous tension !'); }
+      else if (e.type === 'bolt') { if (e.hit) { audio.sfx('thunder'); hud.flash(); hud.toast('Foudroyé !'); } else if (e.near) audio.sfx('thunder'); if (e.hit || e.near) hud.flashWhite(); }
+      else if (e.type === 'geyser') { if (e.near) audio.sfx('splash'); }
+      else if (e.type === 'jump') { audio.sfx('jump'); hud.toast('Saut !'); }
+      else if (e.type === 'wave') { audio.sfx('splash'); fx.splash(e.x, e.z, 24, 5); hud.toast(e.clean ? 'Vague franchie' : 'La vague vous repousse : prenez-la de face'); }
+      else if (e.type === 'slalom') { audio.sfx(e.ok ? 'pickup' : 'bump'); hud.toast(e.ok ? `Porte validée ×${e.combo} : +${40 * e.combo}` : 'Porte manquée'); }
+      else if (e.type === 'sos') { audio.sfx('sos'); hud.toast(`Appel de détresse : ${e.time} secondes pour intervenir`); }
+      else if (e.type === 'gone') { audio.sfx('lost'); hud.toast('Trop tard : un naufragé a été emporté'); }
     }
   }
 
@@ -121,7 +143,11 @@ export function startGame() {
       t += raw;
       const b = sim.boat, running = state === 'play';
       boatView.update(b, t, raw, running); survivors.update(b, boatView, t, raw); tow.update(sim, boatView);
-      fx.update(b, t, raw, running); zones.update(t); water.update(t, b.x, b.z);
+      fx.update(b, t, raw, running); zones.update(t); water.update(t, b.x, b.z); things.update(t, raw, stage.camera);
+      // bancs de brume : la visibilité chute progressivement à l'intérieur
+      const inFog = sim.world.things.some(th => th.type === 'fog' && b.z < th.z0 && b.z > th.z1), pal = stage.palette;
+      fogK += ((inFog ? 1 : 0) - fogK) * Math.min(1, 1.5 * raw);
+      scene.fog.near = pal.fogNear * (1 - fogK * 0.85); scene.fog.far = pal.fogFar * (1 - fogK * 0.75); water.setFog(scene.fog.near, scene.fog.far);
       cam.update(b, sim.track, save.settings.camera, stage.baseFov, raw); stage.followSun(b.x, b.z);
       if (running) hud.update(sim, raw);
       audio.engine(b.vf, b.thr, running);
@@ -133,7 +159,7 @@ export function startGame() {
   document.getElementById('pauseBtn').addEventListener('click', () => { if (state === 'play') pause(); });
   audio.setVolume(save.settings.volume);
   applyQuality(); buildWorld(false);
-  menus.setBest(save.best); menus.show('menu');
+  menus.setBest(save); menus.show('menu');
   document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') pause(); });
   requestAnimationFrame(frame);
 }

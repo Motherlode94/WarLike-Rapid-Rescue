@@ -3,9 +3,9 @@
 import { CFG } from '../core/config.js';
 import { makeRng } from '../core/rng.js';
 
-export function makeTrack(seed = CFG.CLASSIC_SEED) {
+export function makeTrack(seed = CFG.CLASSIC_SEED, params = null) {
   const r = makeRng(seed * 7919 + 13);
-  const p = seed === CFG.CLASSIC_SEED
+  const p = params ? { ...params } : seed === CFG.CLASSIC_SEED
     ? { a1: 22, f1: 0.012, p1: 0, a2: 10, f2: 0.031, p2: 1.3, wb: 13, wa: 4, wf: 0.02, wp: 2 }
     : {
         a1: 15 + r() * 10, f1: 0.009 + r() * 0.005, p1: r() * 6.283,

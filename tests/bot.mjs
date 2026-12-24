@@ -1,5 +1,6 @@
 // Pilote automatique utilisé par les tests de certification : il vise les naufragés
 // et les zones sûres en évitant parois et obstacles par lancer de rayons.
+import { hazardCircles } from '../src/world/thingsSim.js';
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 export function botInput(sim, mem) {
@@ -8,9 +9,11 @@ export function botInput(sim, mem) {
   let target = null;
   for (const s of sim.survivors) {
     if (s.state !== 'water' || s.cd > 0) continue;
+    if (s.hold && Math.hypot(s.x - b.x, s.z - b.z) < 6.3 && !(mem.stuck > 0)) return { thr: b.vf > 1.5 ? -1 : b.vf < -1.5 ? 1 : 0, steer: 0 };   // à l'arrêt près du toit
     if (s.z < b.z - 3 && s.z > b.z - 50 && (!target || s.z > target.z)) target = s;
   }
-  if (target) { tx = target.x; tz = target.z; }
+  if (target) { tx = target.hold ? target.x + Math.sign(t.cx(target.z) - target.x) * 4.6 : target.x; tz = target.z; }
+  const blockers = sim.colliders.concat(hazardCircles(sim));
   for (const zn of sim.world.zones) if (zn.z < b.z + 4 && zn.z > b.z - 45 && !target) { tx = zn.x; tz = zn.z; }
 
   const want = Math.atan2(-(tx - b.x), -(tz - b.z));
@@ -22,7 +25,7 @@ export function botInput(sim, mem) {
       const x = b.x + fx * d, z = b.z + fz * d;
       if (Math.abs(x - t.cx(z)) > t.hw(z) - 2.6) { cost += 120 / d; break; }
       let blocked = false;
-      for (const o of sim.world.circles) if (Math.hypot(o.x - x, o.z - z) < o.r + 2.7) { blocked = true; break; }
+      for (const o of blockers) if (Math.hypot(o.x - x, o.z - z) < o.r + 2.7) { blocked = true; break; }
       if (blocked) { cost += 400 / d; break; }
     }
     if (cost < bestCost) { bestCost = cost; best = h; bestK = k; }

@@ -16,7 +16,7 @@ function rockGeo(i) {
   base.computeVertexNormals(); return base;
 }
 
-export function buildProps(world, track) {
+export function buildProps(world, track, theme = 'canyon') {
   const group = new THREE.Group(), r = makeRng(track.seed * 53 + 9);
   const geos = [0, 1, 2, 3, 4, 5].map(rockGeo);
   const rockMats = [0x7d6c60, 0x8a7566, 0x6e6259].map(c => new THREE.MeshStandardMaterial({ color: c, flatShading: true, roughness: 1 }));
@@ -28,7 +28,12 @@ export function buildProps(world, track) {
   const add = (geo, mat, x, y, z, parent = group) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m; };
 
   for (const o of world.obstacles) {
-    if (o.kind === 'rock') {
+    if (o.kind === 'rock' && theme === 'city') {       // épaves : voitures et conteneurs à demi immergés
+      const g = new THREE.Group(); g.position.set(o.x, 0, o.z); g.rotation.set((r() - 0.5) * 0.25, o.yaw, (r() - 0.5) * 0.3); group.add(g);
+      const col = new THREE.MeshStandardMaterial({ color: [0xb23a48, 0x2f6690, 0xe0b040, 0x5b7a5a, 0xd9d9d9, 0x444b54][o.variant], flatShading: true, roughness: 0.6 });
+      if (o.variant % 3 === 2) add(new THREE.BoxGeometry(o.r * 1.9, o.r * 1.1, o.r * 1.15), col, 0, o.r * 0.25, 0, g);
+      else { add(new THREE.BoxGeometry(o.r * 1.8, o.r * 0.55, o.r * 0.95), col, 0, 0.1, 0, g); add(new THREE.BoxGeometry(o.r * 1.0, o.r * 0.45, o.r * 0.85), cutMat, -o.r * 0.1, 0.1 + o.r * 0.45, 0, g); }
+    } else if (o.kind === 'rock') {
       const m = add(geos[o.variant], rockMats[o.variant % 3], o.x, o.r * (o.sy * 0.25 - 0.05), o.z);
       m.scale.set(o.r * o.sx, o.r * o.sy, o.r * o.sz); m.rotation.y = o.yaw;
       if (o.r > 1.8 && o.variant % 2) {              // petit rocher satellite
