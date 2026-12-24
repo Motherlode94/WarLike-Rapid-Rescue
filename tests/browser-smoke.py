@@ -102,7 +102,9 @@ async def main():
         # pause, paramètres, niveau suivant (tempête -> canyon)
         await page.click('#next'); await page.wait_for_timeout(1500)
         await page.keyboard.down('ArrowUp'); await page.wait_for_timeout(2500); await page.keyboard.up('ArrowUp')
-        assert await page.evaluate("__rr.sim.boat.vf > 3 && __rr.sim.level.id === 'canyon'"), 'clavier ou bouton « niveau suivant » inopérant'
+        assert await page.evaluate("__rr.sim.boat.vf > 3 && __rr.sim.level.id === 'port'"), 'clavier ou bouton « niveau suivant » inopérant'      # tempête -> port (v0.9)
+        await page.evaluate("__rr.quit(); __rr.play('canyon')"); await page.wait_for_timeout(800)
+        await page.keyboard.down('ArrowUp'); await page.wait_for_timeout(1500); await page.keyboard.up('ArrowUp')
         await page.screenshot(path=f'{OUT}/pc-next.jpg', type='jpeg', quality=85)
         await page.keyboard.press('Escape'); await page.wait_for_timeout(300)
         assert await page.evaluate("__rr.state") == 'pause', 'pause inopérante'
@@ -193,7 +195,7 @@ async def main():
         await page.screenshot(path=f'{OUT}/parcours-personnalise.jpg', type='jpeg', quality=85); await page.evaluate("__rr.quit()")
         # recharge : la progression doit survivre à un rechargement de la page
         await page.reload(); await page.wait_for_function('window.__rr && window.__rr.sim')
-        assert await page.evaluate("__rr.save.profile.boat === 'hover' && __rr.save.profile.boats.hover.hull === 1 && __rr.save.version === 8"), 'progression perdue au rechargement'
+        assert await page.evaluate("__rr.save.profile.boat === 'hover' && __rr.save.profile.boats.hover.hull === 1 && __rr.save.version === 9"), 'progression perdue au rechargement'
         # instrumentation ?fps : panneau, banc de simulation, banc de rendu, export
         await page.goto(url + '?fps'); await page.wait_for_function('window.__rr && window.__rr.sim'); await page.evaluate("__rr.stage.dynRes = false"); await page.click('.lvl[data-level=city]')
         await page.keyboard.down('ArrowUp'); await page.wait_for_timeout(3500); await page.keyboard.up('ArrowUp')
@@ -213,7 +215,7 @@ async def main():
             await page.reload(); await page.wait_for_function('window.__rr && window.__rr.sim', timeout=20000); off = await page.evaluate("({ v: __rr.VERSION, lvl: document.querySelectorAll('.lvl').length })")
         except Exception as e: off = {'erreur': str(e)[:120]}
         await page.context.set_offline(False); print('service worker prêt :', ready, '— hors ligne :', off)
-        assert ready and off.get('lvl') == 6, 'le jeu ne se charge pas hors ligne'
+        assert ready and off.get('lvl') == 8, 'le jeu ne se charge pas hors ligne'
 
         # Mobile émulé : portrait puis paysage, commandes tactiles
         for name, vp in (('portrait', {'width': 412, 'height': 915}), ('paysage', {'width': 915, 'height': 412})):

@@ -16,6 +16,9 @@ export function generateWorld(track, seed = track.seed, level = null) {
   ];
 
   const plan = level ? planLevel(level, track) : [];
+  // Zones de débarquement intermédiaires supplémentaires (v0.9). Elles ne réparent pas : seul le poste de secours le fait.
+  plan.filter(p => p.type === 'relay').forEach((p, i) => zones.push({ id: 'relay' + i, final: false, relay: true, repaired: true, x: cx(p.z), z: p.z, r: CFG.ZONE_R_MID,
+    dock: { x: cx(p.z) + hw(p.z) + 0.2, z: p.z, along: 'z' } }));
   const reserved = z => plan.some(p => p.clear && Math.abs(z - p.z) < p.clear);
   const obstacles = [], circles = [];
   const add = o => { obstacles.push(o); for (const c of o.circles) circles.push(c); };

@@ -7,6 +7,7 @@ export function makeSurvivors(world) {
     id: i, x: s.x, z: s.z, ox: s.x, oz: s.z, vx: 0, vz: 0, look: s.look, phase: s.phase,
     state: 'water', cd: 0, anim: 1, seat: -1, fromX: s.x, fromZ: s.z, zone: null, slot: -1,
     hold: !!s.hold, prog: 0, drift: !!s.drift, off: s.off || 0, urgent: s.urgent || 0, timer: s.urgent || 0, air: 0,
+    raft: s.raft || 0, hidden: !!s.hidden, locked: !!s.locked, keyed: !!s.locked,
   }));
 }
 
@@ -24,17 +25,20 @@ export function stepPickup(sim, dt) {
       if (!s.started && dist < 80) { s.started = true; sim.events.push({ type: 'sos', id: s.id, time: s.urgent }); }
       if (s.started) { s.timer -= dt; if (s.timer <= 0) { s.state = 'gone'; sim.events.push({ type: 'gone', id: s.id }); continue; } }
     }
+    if (s.hidden && dist < 30) { s.hidden = false; sim.found = (sim.found || 0) + 1; sim.events.push({ type: 'found', id: s.id }); }   // recherche : repéré à l'approche
+    if (s.locked) continue;                                // sauvetage en deux étapes : la bouée de commande n'a pas été actionnée
     if (s.cd > 0) { s.cd -= dt; continue; }
     if (s.hold) {                                          // sur un toit : il faut s'arrêter à proximité
       if (dist < 6.6 && Math.abs(b.vf) < 5) s.prog += dt / 1.1; else s.prog = Math.max(0, s.prog - dt * 0.8);
       if (s.prog < 1) continue;
     } else if (dist > CFG.PICKUP_R) continue;
-    const seat = sim.seats.indexOf(null);
+    const seat = s.raft ? -1 : sim.seats.indexOf(null);    // les passagers d'un canot restent dans leur canot : toujours en remorque
     if (seat < 0 && sim.chain.length >= b.spec.tow) {       // plus de place à bord ni de bouée disponible
       if (!(sim.fullCd > 0)) { sim.fullCd = 4; sim.events.push({ type: 'full' }); }
       continue;
     }
     s.fromX = s.x; s.fromZ = s.z;
+    if (s.alert) { s.alert = false; sim.bonus += 150; sim.alerts = (sim.alerts || 0) + 1; }      // objectif dynamique tenu
     if (seat >= 0) {
       s.state = 'aboard'; s.seat = seat; s.anim = 0; sim.seats[seat] = s;
       sim.events.push({ type: 'pickup', id: s.id, towed: false });

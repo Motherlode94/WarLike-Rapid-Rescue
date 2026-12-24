@@ -26,7 +26,14 @@ export function setupMode(sim) {
   else if (m === 'free') { sim.spec.hull = 1e9; sim.objective = sim.survivors.length; }
   else if (m === 'urgent') {
     const step = sim.survivors.length / URGENT_KEEP, keep = new Set(Array.from({ length: URGENT_KEEP }, (_, i) => Math.floor(i * step)));
-    sim.survivors = sim.survivors.filter((s, i) => keep.has(i)); sim.survivors.forEach((s, i) => { s.id = i; s.urgent = s.timer = URGENT_TIMER; });
+    const before = sim.survivors;
+    sim.survivors = sim.survivors.filter((s, i) => keep.has(i)); sim.survivors.forEach((s, i) => { s.id = i; s.urgent = s.timer = URGENT_TIMER; s.locked = false; });
+    // Les objets du niveau qui désignent un naufragé suivent la nouvelle numérotation ; une personne non retenue donne -1.
+    for (const th of sim.world.things) {
+      if (th.survivor !== undefined) th.survivor = sim.survivors.indexOf(before[th.survivor]);
+      if (th.survivors) th.survivors = th.survivors.map(i => sim.survivors.indexOf(before[i])).filter(i => i >= 0);
+      if (th.type === 'key') th.taken = true;              // pas de sauvetage en deux étapes sous compte à rebours
+    }
     sim.objective = 6;
   } else if (m === 'endless') sim.objective = 0;
   if (m !== 'arcade') { const base = sim.track.current; sim.track.current = z => base(z) * sim.curMul; }      // le courant peut évoluer (secteurs)

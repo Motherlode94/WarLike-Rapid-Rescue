@@ -67,7 +67,7 @@ export function createSurvivorViews(scene, sim) {
         const far = Math.abs(s.z - boat.z) > cull && s.state !== 'aboard';
         g.visible = s.state !== 'gone' && !far;
         if (far) { v.mark.visible = v.pulse.visible = v.ring.visible = false; continue; }
-        v.mark.visible = inWater; v.pulse.visible = inWater && !s.hold; v.ring.visible = s.state === 'towed';
+        v.mark.visible = inWater && !s.hidden; v.pulse.visible = inWater && !s.hold && !s.hidden; v.ring.visible = s.state === 'towed';
         if (!g.visible) continue;
         aL.rotation.set(0, 0, 0); aR.rotation.set(0, 0, 0); lL.rotation.set(0, 0, 0); lR.rotation.set(0, 0, 0);
         g.rotation.set(0, 0, 0);

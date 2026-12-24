@@ -31,10 +31,10 @@ export function buildProps(world, track, theme = 'canyon') {
 
   for (const o of world.obstacles) {
     const ck = Math.floor(-o.z / 160); if (!chunks.has(ck)) { const g = new THREE.Group(); root.add(g); chunks.set(ck, g); } group = chunks.get(ck);
-    if (o.kind === 'rock' && theme === 'city') {       // épaves : voitures et conteneurs à demi immergés
+    if (o.kind === 'rock' && (theme === 'city' || theme === 'port')) {       // épaves : voitures et conteneurs à demi immergés
       const g = new THREE.Group(); g.position.set(o.x, 0, o.z); g.rotation.set((r() - 0.5) * 0.25, o.yaw, (r() - 0.5) * 0.3); group.add(g);
       const col = new THREE.MeshStandardMaterial({ color: [0xb23a48, 0x2f6690, 0xe0b040, 0x5b7a5a, 0xd9d9d9, 0x444b54][o.variant], flatShading: true, roughness: 0.6 });
-      if (o.variant % 3 === 2) add(new THREE.BoxGeometry(o.r * 1.9, o.r * 1.1, o.r * 1.15), col, 0, o.r * 0.25, 0, g);
+      if (o.variant % 3 === 2 || theme === 'port') add(new THREE.BoxGeometry(o.r * 1.9, o.r * 1.1, o.r * 1.15), col, 0, o.r * 0.25, 0, g);
       else { add(new THREE.BoxGeometry(o.r * 1.8, o.r * 0.55, o.r * 0.95), col, 0, 0.1, 0, g); add(new THREE.BoxGeometry(o.r * 1.0, o.r * 0.45, o.r * 0.85), cutMat, -o.r * 0.1, 0.1 + o.r * 0.45, 0, g); }
     } else if (o.kind === 'rock') {
       // Le rocher affiché n'est jamais plus petit que son cercle de collision (pas de choc contre du vide).

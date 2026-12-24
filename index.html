@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>WarLike — Rapid Rescue</title>
-<meta name="claude:search" content="WarLike Rapid Rescue, version 0.8 d'un jeu de sauvetage nautique en 3D. Le joueur pilote un bateau de secours dans un canyon, récupère des naufragés à bord ou sur des bouées remorquées, évite rochers, troncs et îlots, et les débarque dans les zones sûres. Jeu d'arcade casual en vue à la troisième personne, jouable au clavier, au tactile ou à la manette. Trois niveaux, six bateaux à débloquer et améliorer dans un garage, pièces et grades, médailles, parcours du jour, missions, sept modes de jeu, replays, fantômes et codes de parcours à partager.">
+<meta name="claude:search" content="WarLike Rapid Rescue, version 0.9 d'un jeu de sauvetage nautique en 3D. Le joueur pilote un bateau de secours dans un canyon, récupère des naufragés à bord ou sur des bouées remorquées, évite rochers, troncs et îlots, et les débarque dans les zones sûres. Jeu d'arcade casual en vue à la troisième personne, jouable au clavier, au tactile ou à la manette. Trois niveaux, six bateaux à débloquer et améliorer dans un garage, pièces et grades, médailles, parcours du jour, missions, sept modes de jeu, replays, fantômes et codes de parcours à partager.">
 <meta name="theme-color" content="#0d1b24">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -122,6 +122,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .sep{width:1px;height:16px;background:var(--line);margin:0 4px}
 .xpbar{width:90px;height:7px;border-radius:4px;background:rgba(255,255,255,.16);overflow:hidden}.xpbar div{height:100%;background:var(--safe);width:0}
 .btns.row2{flex-direction:row;flex-wrap:wrap}.btns.row2 .go{flex:1 1 22%;min-width:0;padding:11px 8px;font-size:15px}
+@media (max-width:520px){.btns.row2 .go{flex:1 1 40%;font-size:14px;overflow-wrap:anywhere}}
 .rewards{text-align:left;font-size:13px;margin:8px 0;background:rgba(255,255,255,.05);border-radius:10px;padding:8px 12px}
 .rewards div{display:flex;justify-content:space-between;gap:10px;padding:1px 0;color:var(--muted)}.rewards b{color:var(--text);font-variant-numeric:tabular-nums}
 .rewards .tot{border-top:1px solid var(--line);margin-top:4px;padding-top:5px;color:var(--text);font-weight:700}.rewards .tot b{color:#f5b301}.rewards .xp{color:var(--safe);font-weight:600}
@@ -177,7 +178,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   <div class="card">
     <div class="brand">WarLike Gaming</div>
     <h1>Rapid Rescue</h1>
-    <div class="ver">Version 0.8 — choisissez un niveau</div>
+    <div class="ver">Version 0.9 — choisissez un niveau</div>
     <div class="walletBar"><span class="coin"></span><b id="mCoins">0</b><span class="sep"></span><b id="mGrade">Mousse</b><div class="xpbar"><div id="mXp"></div></div></div>
     <p>Récupérez les naufragés, déposez-les au poste de secours ou à l'arrivée. Trois places à bord, les suivants sont remorqués sur des bouées.</p>
     <button class="go alt" id="resumeRun" hidden></button>
@@ -185,6 +186,8 @@ button{font:inherit;color:inherit;cursor:pointer}
       <button class="lvl" data-level="canyon"><span class="lvlNum">1</span><b>Canyon</b><small>Rapides, rochers et passages étroits</small><span class="lvlBest"></span></button>
       <button class="lvl" data-level="city"><span class="lvlNum">2</span><b>Ville inondée</b><small>Toits, écluses, tourbillons, câbles tombés</small><span class="lvlBest"></span></button>
       <button class="lvl" data-level="storm"><span class="lvlNum">3</span><b>Archipel en tempête</b><small>Vagues, foudre, requins, tremplins</small><span class="lvlBest"></span></button>
+      <button class="lvl" data-level="port"><span class="lvlNum">4</span><b>Port industriel</b><small>Cargos, conteneurs, grues, quais étroits</small><span class="lvlBest"></span></button>
+      <button class="lvl" data-level="wreck"><span class="lvlNum">5</span><b>Naufrage en haute mer</b><small>Paquebot, canots, débris, appels d'urgence</small><span class="lvlBest"></span></button>
       <button class="lvl rnd" data-level="random"><span class="lvlNum">?</span><b>Parcours aléatoire</b><small>Un canyon différent à chaque partie</small><span class="lvlBest"></span></button>
       <button class="lvl wide" data-level="daily"><span class="lvlNum">J</span><b>Parcours du jour</b><small></small><span class="lvlBest"></span></button>
       <div class="lvlCat" id="seasonal">Événements saisonniers <small>disponibles toute l'année</small></div>

@@ -81,6 +81,19 @@ Un seul fichier HTML : bateau pilotable, canyon, naufragés, bouées remorquées
 
 Ce niveau reprend le thème de glace prévu pour RR.14 (Arctique) ; la glace à briser reste à faire.
 
+## v0.9 — nouveaux environnements, secours diversifiés (publié)
+
+| Lot | Contenu | État |
+| --- | --- | --- |
+| Corrections | Bouton Paramètres en portrait ; enchaînement des niveaux principaux et saisonniers ; menus intégrés aux tests navigateur | Fait |
+| RR.MAP Port industriel | Cargos mobiles, conteneurs flottants, grues, quais, écluses, personnes sur les ouvrages | Fait |
+| RR.MAP Naufrage en haute mer | Paquebot, canots, débris, vagues, passagers dispersés, appels d'urgence | Fait |
+| RR.GAMEPLAY | Naufragés regroupés, embarcations en détresse, remorquage des canots, sauvetage en deux étapes, zones de débarquement supplémentaires, recherche dans la brume, objectifs dynamiques | Fait, dans les deux nouveaux niveaux. Le canot remorqué n'a pas de physique propre |
+| Compatibilité | Règles n° 1 inchangées, replays et codes antérieurs valides, codes `R3-` pour les nouveaux niveaux, sauvegarde v0.8 migrée | Fait, testé |
+| Correctif | Intervention d'urgence : les objets liés à un naufragé suivaient mal la renumérotation (risque d'erreur d'affichage sur la Ville inondée) | Corrigé |
+
+Reste à faire sur ces lots : équilibrage par des joueurs, mécaniques nouvelles dans les trois premiers niveaux, physique propre aux embarcations remorquées.
+
 ## Calendrier événementiel (vision à long terme, rien de commencé)
 
 Chaque événement devient un niveau ou un ensemble de défis rangé dans « Événements saisonniers », disponible toute l'année une fois sorti. Aucun n'est lancé tant que le propriétaire ne l'a pas demandé.
@@ -116,6 +129,7 @@ Voir `docs/CERTIFICATION.md`. Aucune plateforme n'est certifiée tant que ces es
 | à planifier | RR.18 (reste) | Campagne ; équilibrage des modes par des joueurs ; modificateurs propres aux modes |
 | 0.7+ | RR.19 Simulation aquatique | Courants variables, vagues plus fortes, météo changeante, réactions des passagers, en gardant les profils graphiques modestes |
 | 0.8+ | RR.14 à RR.17 Environnements | Arctique (icebergs dérivants, glace à briser, brouillard), Jungle (cascades, lianes, rapides), Port industriel (cargos en manœuvre, conteneurs flottants, grues), Naufrage (évacuation massive, coque qui s'incline, canots). Chaque niveau apporte ses mécaniques |
+| à planifier | RR.14, RR.17 (reste) | Arctique (glace à briser), Jungle ; le Port et le Naufrage sont faits en v0.9 |
 | plus tard | RR.21 Comptes et classements | Après décision du propriétaire : voir `docs/ONLINE-ARCHITECTURE.md` |
 | plus tard | RR.22 Coopération | Deux à quatre bateaux, WebRTC avec hôte joueur (Android et tablette étudiés comme hôtes au même titre que le PC), reconnexion, mise en veille du navigateur mobile |
 | plus tard | RR.23 Équipes de secours | Équipes, blasons, objectifs collectifs, événements saisonniers, messages prédéfinis |

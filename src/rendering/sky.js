@@ -17,6 +17,11 @@ export const PALETTES = {
     hemiSky: 0xe6edf2, hemiGround: 0x6f6a62, hemiInt: 1.35, sunInt: 1.5,
     waterDeep: 0x3a5a52, waterShallow: 0x86a084, wall: 0x8c9196, fogNear: 80, fogFar: 340, cover: 0.34, cloud: 0xe2e6e9,
   },
+  dusk: {                                        // naufrage : couchant en haute mer
+    zenith: 0x24365e, horizon: 0xf0a468, sun: 0xffb574, sunDir: [0.5, 0.22, -0.6], fog: 0xb98a78,
+    hemiSky: 0xffd9b8, hemiGround: 0x3a4a5c, hemiInt: 1.2, sunInt: 1.9,
+    waterDeep: 0x0d2f4a, waterShallow: 0x3f7f96, wall: 0x39424c, fogNear: 70, fogFar: 300, cover: 0.42, cloud: 0xf2c4a0,
+  },
   noel: {                                        // fjord de Noël : crépuscule d'hiver, neige claire
     zenith: 0x1d2f5c, horizon: 0xb7c6e6, sun: 0xffe3c2, sunDir: [-0.4, 0.5, 0.45], fog: 0xaebcdb,
     hemiSky: 0xdfe8ff, hemiGround: 0x7f8fb0, hemiInt: 1.4, sunInt: 1.5,

@@ -116,7 +116,7 @@ export function startGame() {
     clearRun(); pending = null; recorder = new Recorder(); resetClock(clock);
     mount(newSim(course)); pickGhost(); state = 'play';
     menus.hide(); hud.show(true); input.setMode(save.settings.controls); input.show(true);
-    hud.toast(course.mode === 'city' ? 'Arrêtez-vous près des toits pour embarquer les habitants' : course.mode === 'storm' ? 'Prenez les vagues de face et visez les tremplins' : course.mode === 'noel' ? 'Ramassez les cadeaux et méfiez-vous des glaçons à la dérive'
+    hud.toast(course.mode === 'city' ? 'Arrêtez-vous près des toits pour embarquer les habitants' : course.mode === 'storm' ? 'Prenez les vagues de face et visez les tremplins' : course.mode === 'port' ? 'Méfiez-vous des cargos et des grues ; les bouées jaunes libèrent les personnes coincées' : course.mode === 'wreck' ? 'Cherchez les passagers dans la brume et remorquez les canots' : course.mode === 'noel' ? 'Ramassez les cadeaux et méfiez-vous des glaçons à la dérive'
       : sim.mode !== 'arcade' ? `${MODES[sim.mode].name} : ${MODES[sim.mode].goal}` : course.mode === 'custom' ? `Parcours personnalisé : ${courseLabel(course)}` : `Sauvez au moins ${OBJECTIVE} naufragés et rejoignez l'arrivée`);
   }
   function pause() { if (state !== 'play') return; state = 'pause'; input.show(false); saveRun(); renderSecondary(save, sim.level.id, course.mode); $('endFree').hidden = sim.mode !== 'free'; menus.show('pause'); }
@@ -264,6 +264,10 @@ export function startGame() {
       else if (e.type === 'jump') { audio.sfx('jump'); hud.toast('Saut !'); }
       else if (e.type === 'wave') { audio.sfx('splash'); fx.splash(e.x, e.z, 24, 5); hud.toast(e.clean ? 'Vague franchie' : 'La vague vous repousse : prenez-la de face'); }
       else if (e.type === 'slalom') { audio.sfx(e.ok ? 'pickup' : 'bump'); hud.toast(e.ok ? `Porte validée ×${e.combo} : +${40 * e.combo}` : 'Porte manquée'); }
+      else if (e.type === 'crane') { if (e.hit) { audio.sfx('hit'); hud.flash(); hud.toast('Un conteneur vous est tombé dessus !'); } else if (e.near) audio.sfx('splash'); }
+      else if (e.type === 'unlock') { audio.sfx('repair'); hud.toast('Passerelle abaissée : la personne peut embarquer'); }
+      else if (e.type === 'alert') { audio.sfx('sos'); hud.toast(`Nouvel objectif : appel de détresse, ${e.time} secondes pour intervenir`); }
+      else if (e.type === 'found') { audio.sfx('pickup'); hud.toast('Passager repéré dans la brume'); }
       else if (e.type === 'sos') { audio.sfx('sos'); hud.toast(`Appel de détresse : ${e.time} secondes pour intervenir`); }
       else if (e.type === 'gone') { audio.sfx('lost'); hud.toast('Trop tard : un naufragé a été emporté'); }
       else if (e.type === 'sector') { audio.sfx('win'); hud.toast(`Secteur ${e.n + 1} : le courant forcit`); cam.snap(sim.boat); fx.reset(); prev.x = sim.boat.x; prev.z = sim.boat.z; prev.h = sim.boat.h; }

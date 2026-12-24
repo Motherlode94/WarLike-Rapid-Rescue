@@ -4,10 +4,10 @@
 import { makeRng } from '../core/rng.js';
 import { LEVELS, LEVEL_ORDER, MAIN_LEVELS } from '../world/levels.js';
 
-export const PAR_TIME = { canyon: 110, city: 120, storm: 115, noel: 120 };
+export const PAR_TIME = { canyon: 110, city: 120, storm: 115, noel: 120, port: 125, wreck: 125 };
 // Le parcours du jour et les missions tirent parmi ces niveaux : la liste ne change pas quand un niveau s'ajoute,
 // pour ne pas modifier le parcours d'un jour déjà commencé.
-const DAILY_LEVELS = MAIN_LEVELS;
+const DAILY_LEVELS = ['canyon', 'city', 'storm'], DAILY_V9 = '2027-01-01';   // à partir de cette date, les niveaux de la v0.9 entrent dans le tirage
 export const MEDALS = {
   rescue: { name: 'Sauvetage intégral', desc: 'Sauver les 14 naufragés' },
   clean: { name: 'Sans collision', desc: 'Réussir la mission sans aucun choc' },
@@ -30,6 +30,8 @@ export const MEDAL_COINS = 60, SECONDARY_COINS = 30, DAILY_COINS = 60, WEEKLY_CO
 export const SECONDARY = {
   canyon: [['Finir avec au moins 80 % de coque', c => !c.r.sunk && c.sim.state === 'done' && c.r.hull >= 80], ['Sauver au moins 12 personnes', c => c.r.saved >= 12], ['Arriver en moins de 2 minutes', c => c.sim.state === 'done' && c.r.time <= 120 && c.r.saved > 0]],
   city: [['Sauver les deux chiens', c => c.r.dogs >= 2], ['Sauver les trois habitants des toits', c => c.roofs >= 3], ['Ne recevoir aucune décharge électrique', c => c.sim.state === 'done' && c.sim.stats.shocks === 0]],
+  port: [['Sauver les deux dockers réfugiés sur les ouvrages', c => c.roofs >= 2], ['Libérer puis sauver le grutier', c => c.sim.survivors.some(s => s.keyed && s.state === 'saved')], ['Ne recevoir aucun conteneur de grue', c => c.sim.state === 'done' && !c.sim.craneHits]],
+  wreck: [['Ramener les six passagers des canots', c => c.sim.survivors.filter(s => s.raft && s.state === 'saved').length >= 6], ['Retrouver les trois passagers isolés dans la brume', c => (c.sim.found || 0) >= 3], ['Répondre aux deux appels de détresse', c => (c.sim.alerts || 0) >= 2]],
   noel: [['Récupérer les six cadeaux', c => c.r.gifts >= 6], ['Valider les six portes en sucre d\'orge', c => c.sim.stats.gates >= 6], ['Finir avec au moins 70 % de coque', c => !c.r.sunk && c.sim.state === 'done' && c.r.hull >= 70]],
   storm: [['Valider les six portes de slalom', c => c.sim.stats.gates >= 6], ['Franchir trois vagues de face', c => c.sim.stats.waves >= 3], ['Réussir deux sauts', c => c.sim.stats.jumps >= 2]],
 };
@@ -67,7 +69,7 @@ const hash = str => { let h = 2166136261; for (let i = 0; i < str.length; i++) {
 // Parcours du jour : même niveau et même graine pour tout le monde, à date donnée.
 export function dailyCourse(key = dateKey()) {
   const h = hash('rapid-rescue:' + key);
-  return { key, levelId: DAILY_LEVELS[h % DAILY_LEVELS.length], seed: 1000 + (h >>> 3) % 90000 };
+  return { key, levelId: (key >= DAILY_V9 ? MAIN_LEVELS : DAILY_LEVELS)[h % (key >= DAILY_V9 ? MAIN_LEVELS : DAILY_LEVELS).length], seed: 1000 + (h >>> 3) % 90000 };
 }
 
 const DAILY_POOL = [
@@ -88,7 +90,7 @@ export function missionLabel(m) {
 }
 
 export function defaultChallenges() {
-  return { medals: { canyon: [], city: [], storm: [], noel: [] }, secondary: { canyon: [false, false, false], city: [false, false, false], storm: [false, false, false], noel: [false, false, false] },
+  return { medals: Object.fromEntries(LEVEL_ORDER.map(id => [id, []])), secondary: Object.fromEntries(LEVEL_ORDER.map(id => [id, [false, false, false]])),
            modeMedals: {}, modeStats: {}, missions: { day: '', daily: [], week: '', weekly: [] }, daily: { key: '', best: 0, stars: 0, done: false }, history: [], records: {}, seen: [] };
 }
 

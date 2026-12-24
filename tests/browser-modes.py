@@ -123,10 +123,42 @@ async def main():
         await page.click('#journal [data-tab=records]'); t2 = await page.text_content('#journal'); assert 'Médailles des modes' in t1 and 'Statistiques par mode' in t2, 'modes absents de l\'écran Missions'
         await page.screenshot(path=f'{OUT}/modes-records.jpg', type='jpeg', quality=85)
 
+        # v0.9 — menus : niveaux principaux, catégorie saisonnière, enchaînement « niveau suivant »
+        await page.evaluate("__rr.quit()"); await page.wait_for_timeout(300)
+        cards = await page.evaluate("[...document.querySelectorAll('#levels > *')].map(e => e.dataset.level || e.id)"); print('menu :', cards)
+        assert cards == ['canyon', 'city', 'storm', 'port', 'wreck', 'random', 'daily', 'seasonal', 'noel'], 'ordre du menu inattendu'
+        await page.evaluate("document.querySelector('.seg[data-setting=quality] [data-v=high]').click()")
+        for lv, focus in (('port', "t => t.type === 'ship'"), ('wreck', "t => t.type === 'liner'")):
+            await page.click(f'.lvl[data-level={lv}]'); await page.wait_for_timeout(1500)
+            st = await page.evaluate(f"(() => {{ const s = __rr.sim, t = s.world.things.find({focus}), z = (t.zc !== undefined ? t.zc : t.z) + 26; s.boat.z = z; s.boat.x = s.track.cx(z); s.boat.vf = s.boat.vx = s.boat.vz = 0; return {{ lvl: s.level.id, state: __rr.state, zones: s.world.zones.length }}; }})()")
+            await page.wait_for_timeout(2500); await page.screenshot(path=f'{OUT}/niveau-{lv}.jpg', type='jpeg', quality=85); print(lv, ':', st, 'appels', await page.evaluate("__rr.stage.renderer.info.render.calls"))
+            assert st['lvl'] == lv and st['state'] == 'play' and st['zones'] == 3, f'{lv} ne démarre pas'
+            await page.evaluate("__rr.quit()"); await page.wait_for_timeout(300)
+        await page.evaluate("document.querySelector('.seg[data-setting=quality] [data-v=low]').click()")
+        # une partie complète sur chaque nouveau niveau, puis « niveau suivant » : tempête → port → naufrage → canyon ; Noël → canyon
+        for lv in ('port', 'wreck'):
+            await page.evaluate(f"__rr.play('{lv}')"); await page.evaluate(BOT); assert await run_to_end(page), f'{lv} : la partie ne se termine pas'
+            r = await page.evaluate("({ sim: __rr.sim.state, saved: __rr.sim.saved, title: document.getElementById('eTitle').textContent, found: __rr.sim.found || 0, alerts: __rr.sim.alerts || 0, best: __rr.save.best[__rr.sim.level.id], code: document.getElementById('eCode').textContent })"); print(lv, 'partie :', r)
+            assert r['sim'] == 'done' and r['best'] > 0 and r['code'].startswith('R3-'), f'{lv} : fin de partie inattendue'
+            await page.evaluate("__rr.override = null; __rr.timeScale = 1; __rr.maxSteps = undefined"); await page.evaluate("__rr.quit()")
+        chain = []
+        for start in ('storm', 'port', 'wreck', 'noel'):
+            await page.evaluate(f"__rr.play('{start}')"); await page.wait_for_timeout(400); await page.evaluate("(() => { const s = __rr.sim, z = s.world.zones.find(z => z.final); s.saved = 9; s.boat.x = z.x; s.boat.z = z.z; s.boat.vf = s.boat.vx = s.boat.vz = 0; })()")
+            for _ in range(40):
+                await page.wait_for_timeout(300)
+                if await page.evaluate("__rr.state") == 'end': break
+            await page.wait_for_timeout(2700); await page.click('#next'); await page.wait_for_timeout(700); chain.append((start, await page.evaluate("__rr.sim.level.id"))); await page.evaluate("__rr.quit()")
+        print('niveau suivant :', chain); assert chain == [('storm', 'port'), ('port', 'wreck'), ('wreck', 'canyon'), ('noel', 'canyon')], 'enchaînement des niveaux inattendu'
+        # l'écran des modes propose les six niveaux, avec un code R3 pour les nouveaux
+        await page.click('#openCourse'); await page.wait_for_timeout(300); assert await page.evaluate("document.querySelectorAll('#ccLevel button').length") == 6
+        await page.click('#ccLevel button:nth-child(6)'); assert (await page.input_value('#ccCode')).startswith('R3-'); await page.evaluate("__rr.quit()")
+
         # Mobile émulé (ce n'est pas un téléphone réel) : écran des modes en portrait et en paysage
         for name, vp in (('portrait', {'width': 412, 'height': 915}), ('paysage', {'width': 915, 'height': 412})):
             m = await (await b.new_context(viewport=vp, has_touch=True, is_mobile=True, device_scale_factor=2)).new_page()
             m.on('pageerror', lambda e: errors.append(str(e))); await m.goto(url); await m.wait_for_function('window.__rr && window.__rr.sim')
+            clipped = await m.evaluate("[...document.querySelectorAll('#menu .btns.row2 .go')].filter(b => b.scrollWidth > b.clientWidth + 1).map(b => b.textContent)"); print(f'{name} : boutons qui débordent', clipped); assert not clipped, f'{name} : un bouton du menu déborde'
+            await m.evaluate("document.querySelector('.lvl[data-level=noel]').scrollIntoView({block:'center'})"); await m.screenshot(path=f'{OUT}/menu-{name}.jpg', type='jpeg', quality=85)
             await m.tap('#openCourse'); await m.wait_for_timeout(400); await m.tap('#ccMode button:nth-child(7)'); await m.screenshot(path=f'{OUT}/modes-{name}.jpg', type='jpeg', quality=85)
             over = await m.evaluate("document.documentElement.scrollWidth > innerWidth + 1"); assert not over, f'{name} : débordement horizontal'
             await m.evaluate("document.getElementById('ccPlay').scrollIntoView()"); await m.tap('#ccPlay'); await m.wait_for_timeout(1200)

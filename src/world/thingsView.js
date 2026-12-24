@@ -58,7 +58,7 @@ export function buildThings(sim, boatView, fx, quality) {
         }
         const zone = flat(new THREE.RingGeometry(6.3, 6.6, 40), glow(0xffe14d, 0.7), th.x, 0.14, th.z);
         const fill = flat(new THREE.CircleGeometry(6.3, 40), glow(0x3ddc84, 0.3), th.x, 0.13, th.z);
-        const s = sim.survivors[th.survivor];
+        const s = sim.survivors[th.survivor] || { state: 'gone', prog: 0 };   // en intervention d'urgence, la personne peut ne pas faire partie des huit retenues
         updaters.push(() => { const on = s.state === 'water'; zone.visible = on; fill.visible = on && s.prog > 0.02; fill.scale.setScalar(Math.max(0.01, s.prog)); });
         break;
       }
@@ -116,7 +116,9 @@ export function buildThings(sim, boatView, fx, quality) {
       case 'car': {
         const g = new THREE.Group(); cur.add(g);
         const col = std([0xb23a48, 0x2f6690, 0xe0b040, 0x5b7a5a, 0xd9d9d9][th.color], { roughness: 0.5 });
-        if (th.ice) { add(new THREE.CylinderGeometry(1.75, 1.9, 0.7, 6), ice, 0, 0.1, 0, g); add(new THREE.CylinderGeometry(1.5, 1.75, 0.14, 6), snowMat, 0, 0.5, 0, g); add(new THREE.ConeGeometry(0.6, 1.1, 4), ice, 0.5, 1.0, -0.3, g); }
+        if (th.box) { add(new THREE.BoxGeometry(2.3, 1.5, 4.4), col, 0, 0.2, 0, g); add(new THREE.BoxGeometry(2.34, 0.12, 4.44), steel, 0, 0.95, 0, g); }
+        else if (th.debris) { add(new THREE.BoxGeometry(2.6, 0.22, 1.7), wood, 0, 0.1, 0, g); add(new THREE.BoxGeometry(1.1, 0.9, 1.1), std(0xa8452f), 0.5, 0.5, 0.2, g); add(new THREE.BoxGeometry(0.2, 0.2, 3.2), wood, -0.9, 0.2, 0, g).rotation.y = 0.5; }
+        else if (th.ice) { add(new THREE.CylinderGeometry(1.75, 1.9, 0.7, 6), ice, 0, 0.1, 0, g); add(new THREE.CylinderGeometry(1.5, 1.75, 0.14, 6), snowMat, 0, 0.5, 0, g); add(new THREE.ConeGeometry(0.6, 1.1, 4), ice, 0.5, 1.0, -0.3, g); }
         else { add(new THREE.BoxGeometry(1.7, 0.7, 3.6), col, 0, 0.1, 0, g); add(new THREE.BoxGeometry(1.5, 0.6, 1.9), std(0x22303a, { roughness: 0.2 }), 0, 0.7, 0.1, g); }
         updaters.push(t => { g.position.set(th.c.x, Math.sin(t * 1.7 + th.phase) * 0.08, th.c.z); g.rotation.set(Math.sin(t * 1.1 + th.phase) * 0.08 * (th.ice ? 0.4 : 1), th.yaw + t * 0.15, Math.sin(t * 0.9) * (th.ice ? 0.04 : 0.1)); g.visible = th.c.x < 1e5; });
         break;
@@ -153,7 +155,55 @@ export function buildThings(sim, boatView, fx, quality) {
         updaters.push(t => { for (const m of streaks) { const u = m.userData, c = track.cx(u.z), span = 60; m.position.set(c + th.dir * (((t * u.v + u.o) % span) - span / 2), u.y, u.z); } });
         break;
       }
-      case 'bolt': {
+      case 'ship': {                                     // cargo : coque, château arrière, conteneurs empilés
+        const g = new THREE.Group(); cur.add(g);
+        add(new THREE.BoxGeometry(4.2, 2.0, 14.4), std(0x7a1f1f, { roughness: 0.7 }), 0, 0.5, 0, g); add(new THREE.BoxGeometry(4.3, 0.5, 14.5), std(0x22282d), 0, -0.3, 0, g);
+        add(new THREE.BoxGeometry(3.6, 2.6, 2.6), std(0xf2f2ee), 0, 2.8, 5.2, g); add(new THREE.CylinderGeometry(0.5, 0.6, 1.4, 8), std(0x2a7de1), 0, 4.7, 5.6, g);
+        [0xe0b040, 0x2f6690, 0xb23a48, 0x5b7a5a, 0xd9d9d9, 0xe0b040].forEach((c, i) => add(new THREE.BoxGeometry(1.7, 1.3, 3.2), std(c), (i % 2 ? 0.95 : -0.95), 2.1 + (i > 3 ? 1.3 : 0), -4.6 + (i >> 1) % 2 * 3.5, g));
+        mergeStatic(g);
+        updaters.push(t => { const z = th.zc === undefined ? th.z0 : th.zc; g.position.set(track.cx(z) + th.off, Math.sin(t * 0.8 + th.phase) * 0.08, z); g.rotation.y = Math.atan(track.dcx(z)); });
+        break;
+      }
+      case 'liner': {                                    // paquebot couché sur le flanc
+        const g = new THREE.Group(); g.position.set(th.x + th.side * 1.5, 0, th.z); g.rotation.z = -th.side * 0.42; stat.add(g);
+        add(new THREE.BoxGeometry(8, 7, 36), std(0x1c2f3d, { roughness: 0.6 }), 0, 1.2, 0, g); add(new THREE.BoxGeometry(8.1, 1.0, 36.1), std(0xb3262e), 0, -1.6, 0, g);
+        add(new THREE.BoxGeometry(6.4, 2.6, 26), std(0xf4f4f0), 0, 6.0, -1, g); add(new THREE.BoxGeometry(5.2, 2.0, 18), std(0xe9ecee), 0, 8.2, -2, g);
+        for (const z of [-7, -1, 5]) add(new THREE.CylinderGeometry(1.1, 1.3, 4.2, 10), std(0xd62839), 0, 11.2, z, g);
+        for (let k = -6; k <= 6; k++) add(new THREE.BoxGeometry(0.1, 0.7, 1.2), std(0xffe9a8, { emissive: 0x665522 }), -th.side * 3.26, 6.1, k * 1.9 - 1, g);
+        break;
+      }
+      case 'lifeboat': {                                 // canot : suit ses passagers tant qu'ils sont à l'eau, puis reste derrière le bateau avec eux
+        const g = new THREE.Group(); cur.add(g);
+        add(new THREE.BoxGeometry(1.9, 0.5, 3.4), std(0xff7a1a), 0, 0.05, 0, g); add(new THREE.BoxGeometry(1.5, 0.12, 3.0), std(0xf4f4f0), 0, 0.3, 0, g); add(new THREE.BoxGeometry(1.9, 0.14, 0.3), wood, 0, 0.36, 0, g);
+        mergeStatic(g); const ps = th.survivors.map(i => sim.survivors[i]).filter(Boolean);
+        updaters.push(t => { const live = ps.filter(p => p.state === 'water' || p.state === 'towed'); g.visible = live.length > 0; if (!live.length) return; g.position.set(live.reduce((a, p) => a + p.x, 0) / live.length, Math.sin(t * 1.6 + th.x) * 0.06 - 0.1, live.reduce((a, p) => a + p.z, 0) / live.length); cur.userData.z = g.position.z; });
+        break;
+      }
+      case 'key': {                                      // bouée de commande et passerelle où attend la personne coincée
+        const g = new THREE.Group(); g.position.set(th.x, 0, th.z); cur.add(g);
+        const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 14, 10, 1, true), glow(0xffe14d, 0.25)); beam.position.y = 7; beam.renderOrder = 6; g.add(beam);
+        add(new THREE.CylinderGeometry(0.7, 0.9, 1.0, 10), std(0xffc928), 0, 0.3, 0, g); add(new THREE.CylinderGeometry(0.07, 0.07, 1.6, 5), steel, 0, 1.5, 0, g); add(new THREE.SphereGeometry(0.22, 8, 6), std(0xd62839), 0, 2.3, 0, g);
+        const sv = sim.survivors[th.survivor] || { x: th.x, z: th.z, state: 'gone' }, cage = new THREE.Group(); cage.position.set(sv.x, 0, sv.z); cur.add(cage);
+        for (const [dx, dz] of [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]]) add(new THREE.CylinderGeometry(0.07, 0.07, 2.2, 5), steel, dx, 1.1, dz, cage);
+        add(new THREE.BoxGeometry(1.9, 0.1, 1.9), steel, 0, 2.2, 0, cage); const ring = flat(new THREE.RingGeometry(1.6, 1.9, 28), glow(0xff3b30, 0.8), sv.x, 0.14, sv.z);
+        updaters.push(() => { g.visible = !th.taken; cage.visible = ring.visible = !th.taken && sv.state === 'water'; });
+        break;
+      }
+      case 'group': { add(new THREE.BoxGeometry(3.4, 0.25, 2.2), wood, th.x, 0.05, th.z, stat).rotation.y = 0.4; add(new THREE.BoxGeometry(0.9, 0.7, 0.9), std(0x2f6690), th.x + 0.8, 0.45, th.z, stat); break; }
+      case 'bolt': if (th.crane) {                       // grue de quai : le conteneur descend pendant l'avertissement, puis tombe
+        const bx = th.bank + th.side * (th.w + 2.5), span = Math.abs(th.x - bx) + 2, mid = (th.x + bx) / 2, yel = std(0xffc928);
+        for (const dz of [-1.6, 1.6]) add(new THREE.BoxGeometry(0.5, 12, 0.5), yel, bx, 7.5, th.z + dz, stat);
+        add(new THREE.BoxGeometry(span, 0.6, 0.8), yel, mid, 13.4, th.z, stat); add(new THREE.BoxGeometry(2.2, 1.6, 2.2), std(0xf2f2ee), bx, 14.6, th.z, stat);
+        const ring = flat(new THREE.RingGeometry(th.r - 0.4, th.r, 36), glow(0xffb020, 0.85), th.x, 0.14, th.z), fill = flat(new THREE.CircleGeometry(th.r, 36), glow(0xffb020, 0.35), th.x, 0.135, th.z);
+        const box = add(new THREE.BoxGeometry(2.3, 1.6, 4.4), std([0xb23a48, 0x2f6690, 0x5b7a5a][Math.abs(Math.round(th.z)) % 3]), th.x, 11.5, th.z), cable = add(new THREE.CylinderGeometry(0.05, 0.05, 1, 4), steel, th.x, 12, th.z);
+        let splashed = false;
+        updaters.push(() => {
+          ring.visible = fill.visible = th.warn > 0; fill.scale.setScalar(Math.max(0.01, th.warn));
+          const y = th.flash > 0 ? 0.6 : th.warn > 0 ? 11.5 - th.warn * 5 : 11.5; box.position.y = y; cable.scale.y = Math.max(0.1, 13.1 - y - 0.8); cable.position.y = (13.1 + y + 0.8) / 2; cable.visible = !(th.flash > 0);
+          if (th.flash > 0 && !splashed) { splashed = true; fx.splash(th.x, th.z, 24, 5); } else if (th.flash <= 0) splashed = false;
+        });
+        break;
+      } else {
         const ring = flat(new THREE.RingGeometry(th.r - 0.4, th.r, 36), glow(0xff3b30, 0.8), th.x, 0.14, th.z);
         const fill = flat(new THREE.CircleGeometry(th.r, 36), glow(0xff3b30, 0.35), th.x, 0.135, th.z);
         const bolt = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(10 * 3), 3)), new THREE.LineBasicMaterial({ color: 0xffffff }));

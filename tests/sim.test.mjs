@@ -325,7 +325,7 @@ test('garage : achats, grade requis, améliorations, cosmétiques', () => {
 
 test('sauvegarde : migration des versions 0.1 à 0.3 et résistance aux données abîmées', () => {
   const v2 = migrate({ settings: { quality: 'low', volume: 0.2 }, best: { classic: 1316, random: 900 }, runs: 7 });
-  assert.equal(v2.version, SAVE_VERSION); assert.equal(SAVE_VERSION, 8); assert.equal(v2.settings.ghost, 'best'); assert.deepEqual(v2.challenges.medals, { canyon: [], city: [], storm: [], noel: [] }); assert.equal(v2.best.canyon, 1316); assert.equal(v2.best.random, 900); assert.equal(v2.best.classic, undefined);
+  assert.equal(v2.version, SAVE_VERSION); assert.ok(SAVE_VERSION >= 9); assert.equal(v2.settings.ghost, 'best'); assert.deepEqual(Object.keys(v2.challenges.medals), LEVEL_ORDER); assert.equal(v2.best.canyon, 1316); assert.equal(v2.best.random, 900); assert.equal(v2.best.classic, undefined);
   assert.equal(v2.settings.quality, 'low'); assert.equal(v2.settings.controls, 'joystick'); assert.equal(v2.runs, 7); assert.equal(v2.profile.boat, 'zodiac');
   const v3 = migrate({ best: { canyon: 10, city: 20, storm: 30 }, stars: { city: 2 } }); assert.equal(v3.stars.city, 2); assert.equal(v3.best.storm, 30); assert.equal(v3.profile.coins, 0);
   const bad = migrate({ profile: { coins: -50, xp: 'abc', boat: 'sous-marin', boats: { hover: { hull: 99, engine: -3 }, faux: {} }, cosmetics: { paint: 'pink' }, owned: { paint: ['inexistant'] } } });
@@ -372,7 +372,7 @@ test('parcours du jour et missions : déterministes, renouvelés, sans pénalit�
   assert.equal(dateKey(new Date('2026-12-24T23:30:00Z')), '2026-12-24'); assert.equal(weekKey(new Date('2026-12-24T12:00:00Z')), '2026-S52'); assert.equal(weekKey(new Date('2027-01-03T12:00:00Z')), '2026-S53'); assert.equal(weekKey(new Date('2027-01-04T12:00:00Z')), '2027-S01');
   const d1 = dailyCourse('2026-12-24'); assert.deepEqual(d1, dailyCourse('2026-12-24')); assert.ok(LEVEL_ORDER.includes(d1.levelId) && d1.seed >= 1000);
   const days = new Set(), lv = new Set(); for (let i = 1; i <= 28; i++) { const d = dailyCourse(`2027-02-${String(i).padStart(2, '0')}`); days.add(d.seed); lv.add(d.levelId); }
-  assert.ok(days.size >= 27 && lv.size === 3, 'les parcours du jour doivent varier');
+  assert.ok(days.size >= 27 && lv.size >= 3, 'les parcours du jour doivent varier');
   const m = makeDailyMissions('2026-12-24'); assert.equal(m.length, 3); assert.deepEqual(m, makeDailyMissions('2026-12-24')); assert.equal(new Set(m.map(x => x.id)).size, 3);
   for (const x of [...m, ...makeWeeklyObjectives('2026-S52')]) assert.ok(missionLabel(x) && x.n >= 1 && x.p === 0 && !x.done);
   assert.equal(makeWeeklyObjectives('2026-S52').length, 2);
@@ -490,7 +490,7 @@ test('fantômes : trajectoire interpolée, écart de temps, parcours compatibles
 });
 
 test('codes de parcours : aller-retour, règles, refus des codes invalides', () => {
-  for (const level of LEVEL_ORDER) for (const seed of [0, 94, 2101, 99999]) for (const d of [0, 1, 2]) for (const m of [0, 5, 7]) for (const boat of [null, 'zodiac', 'hover']) {
+  for (const level of LEVEL_ORDER.slice(0, 4)) for (const seed of [0, 94, 2101, 99999]) for (const d of [0, 1, 2]) for (const m of [0, 5, 7]) for (const boat of [null, 'zodiac', 'hover']) {
     const c = { mode: 'custom', level, seed, rules: { d, m, mode: 'arcade' }, boat }, code = encodeCourse(c), back = decodeCourse(code);
     assert.match(code, /^RR-[0-9A-Z]{7}-[0-9A-Z]{2}$/); assert.ok(back.ok, code); assert.deepEqual(back.course, c);
   }
@@ -527,7 +527,7 @@ test('compatibilité : les replays et codes de la v0.6 restent valides et vérif
 });
 
 test('codes de parcours : chaque mode a son code, les anciens codes désignent l\'Arcade', () => {
-  for (const mode of MODE_ORDER) for (const level of LEVEL_ORDER) for (const boat of [null, 'lourd']) {
+  for (const mode of MODE_ORDER) for (const level of LEVEL_ORDER.slice(0, 4)) for (const boat of [null, 'lourd']) {
     const c = { mode: 'custom', level, seed: 31337, rules: { d: 2, m: 6, mode }, boat }, code = encodeCourse(c), back = decodeCourse(code);
     assert.match(code, mode === 'arcade' ? /^RR-[0-9A-Z]{7}-[0-9A-Z]{2}$/ : /^R2-[0-9A-Z]{8}-[0-9A-Z]{2}$/); assert.ok(back.ok, code); assert.deepEqual(back.course, c);
   }
@@ -625,7 +625,7 @@ test('progression des modes : récompenses, médailles, statistiques, aucun gain
 
 test('extension de Noël : niveau jouable par les six bateaux, cadeaux, récompenses, codes, sauvegarde v0.7, parcours du jour inchangé', async () => {
   const { computeRewards } = await import('../src/progress/economy.js'), { dailyCourse, SECONDARY, defaultChallenges } = await import('../src/missions/challenges.js'), { BOAT_ORDER } = await import('../src/boat/boats.js'), { COSMETICS } = await import('../src/boat/cosmetics.js');
-  assert.deepEqual(LEVEL_ORDER, ['canyon', 'city', 'storm', 'noel']); assert.equal(LEVELS.noel.num, 4);
+  assert.deepEqual(LEVEL_ORDER.slice(0, 4), ["canyon", "city", "storm", "noel"]);
   const course = { mode: 'noel', level: 'noel', seed: LEVELS.noel.seed, rules: { ...DEFAULT_RULES }, boat: null };
   const fresh = createSim(LEVELS.noel.seed, 'noel'), types = t => fresh.world.things.filter(th => th.type === t);
   assert.equal(types('gift').length, 6); assert.equal(types('slalom').length, 6); assert.ok(types('car').length >= 3 && types('car').every(c => c.ice), 'glaçons à la dérive');
@@ -647,10 +647,56 @@ test('extension de Noël : niveau jouable par les six bateaux, cadeaux, récompe
   // sauvegarde v0.7 : rien de perdu, champs du nouveau niveau ajoutés
   const old = defaultSave(); old.version = 7; old.best.city = 1234; old.profile.coins = 555; delete old.best.noel; delete old.stars.noel; delete old.challenges.medals.noel; delete old.challenges.secondary.noel; old.challenges.medals.city = ['finish'];
   const up = migrate(JSON.parse(JSON.stringify(old)));
-  assert.equal(up.version, 8); assert.equal(up.best.city, 1234); assert.equal(up.best.noel, 0); assert.equal(up.profile.coins, 555); assert.deepEqual(up.challenges.medals.noel, []); assert.deepEqual(up.challenges.secondary.noel, [false, false, false]); assert.deepEqual(up.challenges.medals.city, ['finish']);
+  assert.equal(up.version, SAVE_VERSION); assert.equal(up.best.city, 1234); assert.equal(up.best.noel, 0); assert.equal(up.profile.coins, 555); assert.deepEqual(up.challenges.medals.noel, []); assert.deepEqual(up.challenges.secondary.noel, [false, false, false]); assert.deepEqual(up.challenges.medals.city, ['finish']);
   assert.equal(SECONDARY.noel.length, 3); assert.deepEqual(Object.keys(defaultChallenges().medals), LEVEL_ORDER);
   // le parcours du jour reste tiré parmi les trois premiers niveaux : aucun jour déjà commencé ne change
   for (let d = 1; d <= 60; d++) assert.ok(['canyon', 'city', 'storm'].includes(dailyCourse(new Date(2026, 11, d)).levelId));
   // cosmétiques de Noël : prix dans la grille existante, anciens tarifs inchangés
   assert.equal(COSMETICS.paint.items.noel.price, 120); assert.equal(COSMETICS.sticker.items.flake.price, 100); assert.equal(COSMETICS.gear.items.tree.price, 150); assert.equal(COSMETICS.paint.items.red.price, 80); assert.equal(COSMETICS.gear.items.flag.price, 150);
+});
+
+test('v0.9 : Port industriel et Naufrage en haute mer — mécaniques propres, six bateaux, codes R3, sauvegarde, parcours du jour', async () => {
+  const { dailyCourse, SECONDARY, defaultChallenges, evaluateRun } = await import('../src/missions/challenges.js'), { BOAT_ORDER } = await import('../src/boat/boats.js'), { MAIN_LEVELS, SEASONAL } = await import('../src/world/levels.js');
+  assert.deepEqual(LEVEL_ORDER, ['canyon', 'city', 'storm', 'noel', 'port', 'wreck']); assert.deepEqual(MAIN_LEVELS, ['canyon', 'city', 'storm', 'port', 'wreck']); assert.deepEqual(SEASONAL, ['noel']);
+  const port = createSim(LEVELS.port.seed, 'port'), wreck = createSim(LEVELS.wreck.seed, 'wreck'), n = (sim, t) => sim.world.things.filter(th => th.type === t).length;
+  // Port : cargos mobiles, conteneurs, grues, quais, personnes sur les ouvrages, zone de débarquement supplémentaire, groupe
+  assert.equal(n(port, 'ship'), 3); assert.ok(port.world.things.filter(t => t.type === 'car').every(t => t.box) && n(port, 'car') >= 3); assert.equal(port.world.things.filter(t => t.type === 'bolt' && t.crane).length, 7);
+  assert.equal(n(port, 'pillars'), 3); assert.equal(n(port, 'gate'), 2); assert.equal(port.survivors.filter(s => s.hold).length, 2); assert.equal(port.world.zones.length, 3); assert.equal(port.survivors.filter(s => s.locked).length, 1);
+  const grp = [10, 11, 12].map(i => port.survivors[i]); assert.ok(Math.hypot(grp[0].x - grp[1].x, grp[0].z - grp[1].z) < 5 && Math.hypot(grp[0].x - grp[2].x, grp[0].z - grp[2].z) < 6, 'naufragés regroupés');
+  for (const s of port.survivors.concat(wreck.survivors)) assert.ok(Math.abs(s.x - (s.z > -1100 ? (s.raft ? wreck : port).track.cx(s.z) : 0)) < 22);
+  // cargo : il se déplace, dans son couloir, d'un bout à l'autre
+  const ship = port.world.things.find(t => t.type === 'ship'), zs = []; for (let i = 0; i < 60 * 90; i++) { stepSim(port, { steer: 0, throttle: 0 }, SIM_DT); if (i % 60 === 0) zs.push(ship.zc); }
+  assert.ok(Math.max(...zs) - Math.min(...zs) > 60 && Math.max(...zs) <= ship.z0 + 0.01 && Math.min(...zs) >= ship.z1 - 0.01, 'le cargo fait la navette');
+  // sauvetage en deux étapes : impossible avant la bouée de commande, possible après
+  const p2 = createSim(LEVELS.port.seed, 'port'), locked = p2.survivors.find(s => s.locked), key = p2.world.things.find(t => t.type === 'key'), still = { steer: 0, throttle: 0 };
+  p2.boat.x = locked.x + 1; p2.boat.z = locked.z; for (let i = 0; i < 30; i++) { p2.boat.x = locked.x + 1; p2.boat.z = locked.z; p2.boat.vx = p2.boat.vz = p2.boat.vf = 0; stepSim(p2, still, SIM_DT); } assert.equal(locked.state, 'water');
+  for (let i = 0; i < 5; i++) { p2.boat.x = key.x; p2.boat.z = key.z; p2.boat.vx = p2.boat.vz = p2.boat.vf = 0; stepSim(p2, still, SIM_DT); } assert.ok(key.taken && !locked.locked);
+  for (let i = 0; i < 30 && locked.state === 'water'; i++) { p2.boat.x = locked.x + 1; p2.boat.z = locked.z; p2.boat.vx = p2.boat.vz = p2.boat.vf = 0; stepSim(p2, still, SIM_DT); } assert.notEqual(locked.state, 'water');
+  // Naufrage : paquebot, canots remorqués, débris, vagues, recherche, objectifs dynamiques, zone supplémentaire
+  assert.equal(n(wreck, 'liner'), 1); assert.equal(n(wreck, 'lifeboat'), 3); assert.equal(wreck.survivors.filter(s => s.raft).length, 6); assert.ok(wreck.world.things.filter(t => t.type === 'car').every(t => t.debris));
+  assert.equal(wreck.survivors.filter(s => s.hidden).length, 3); assert.equal(n(wreck, 'alert'), 2); assert.equal(wreck.world.zones.length, 3); assert.ok(wreck.level.waves);
+  const raft = wreck.survivors.find(s => s.raft); wreck.boat.x = raft.x; wreck.boat.z = raft.z + 1; wreck.boat.vx = wreck.boat.vz = wreck.boat.vf = 0; for (let i = 0; i < 10 && raft.state === 'water'; i++) stepSim(wreck, still, SIM_DT);
+  assert.equal(raft.state, 'towed', 'un passager de canot est toujours pris en remorque, même avec des places libres'); assert.ok(wreck.seats.includes(null));
+  const w2 = createSim(LEVELS.wreck.seed, 'wreck'), hid = w2.survivors.find(s => s.hidden); w2.boat.x = hid.x + 20; w2.boat.z = hid.z; stepSim(w2, still, SIM_DT); assert.ok(!hid.hidden && w2.found === 1, 'passager repéré à l\'approche');
+  const al = w2.world.things.find(t => t.type === 'alert'), tgt = w2.survivors[al.survivor]; w2.boat.z = al.z - 1; w2.boat.x = w2.track.cx(w2.boat.z); w2.boat.vx = w2.boat.vz = w2.boat.vf = 0; stepSim(w2, still, SIM_DT);
+  assert.ok(al.fired && tgt.urgent === 22 && tgt.started && tgt.alert, 'appel de détresse déclenché en cours de partie');
+  // la zone supplémentaire débarque mais ne répare pas
+  const w3 = createSim(LEVELS.wreck.seed, 'wreck'), relay = w3.world.zones.find(z => z.relay); w3.boat.hull = 50; w3.boat.x = relay.x; w3.boat.z = relay.z; stepSim(w3, still, SIM_DT); assert.equal(Math.round(w3.boat.hull), 50);
+  // six bateaux au pilote automatique, replays vérifiés, objectifs évaluables
+  for (const lv of ['port', 'wreck']) for (const boat of BOAT_ORDER) {
+    const course = { mode: lv, level: lv, seed: LEVELS[lv].seed, rules: { ...DEFAULT_RULES }, boat: null }, { sim, replay } = recordBotRun(course, boat), r = computeResult(sim);
+    assert.equal(sim.state, 'done', `${lv}/${boat} : arrivée non atteinte`); assert.ok(r.saved >= 6, `${lv}/${boat} : ${r.saved} sauvés`); assert.ok(analyzeReplay(replay).ok, `${lv}/${boat} : replay non vérifié`);
+    assert.equal(SECONDARY[lv].length, 3); for (const [, f] of SECONDARY[lv]) assert.equal(typeof f({ sim, r, roofs: 0 }), 'boolean');
+  }
+  // intervention d'urgence : les objets qui désignent un naufragé suivent la renumérotation (sur tous les niveaux)
+  for (const lv of LEVEL_ORDER) { const u = createSim(LEVELS[lv].seed, lv, undefined, { d: 1, m: 0, mode: 'urgent' }); assert.equal(u.survivors.length, 8); assert.ok(!u.survivors.some(s => s.locked)); for (const th of u.world.things) { if (th.survivor !== undefined) assert.ok(th.survivor >= -1 && th.survivor < 8); for (let i = 0; i < 120; i++) stepSim(u, still, SIM_DT); } }
+  // codes : forme R3 pour les nouveaux niveaux, dans tous les modes ; les formes précédentes ne changent pas
+  for (const lv of ['port', 'wreck']) for (const mode of MODE_ORDER) for (const boat of [null, 'hover']) { const c = { mode: 'custom', level: lv, seed: 31337, rules: { d: 2, m: 3, mode }, boat }, code = encodeCourse(c), back = decodeCourse(code); assert.match(code, /^R3-[0-9A-Z]{8}-[0-9A-Z]{2}$/); assert.ok(back.ok, code); assert.deepEqual(back.course, c); }
+  assert.match(encodeCourse({ mode: 'custom', level: 'noel', seed: 1, rules: { d: 1, m: 0, mode: 'arcade' }, boat: null }), /^RR-/); assert.equal(decodeCourse('R3-00000000-00').ok, false);
+  // sauvegarde v0.8 : conservée, champs des nouveaux niveaux ajoutés
+  const old = defaultSave(); old.version = 8; old.best.noel = 2214; delete old.best.port; delete old.stars.wreck; delete old.challenges.medals.port; delete old.challenges.secondary.wreck; const up = migrate(JSON.parse(JSON.stringify(old)));
+  assert.equal(up.version, SAVE_VERSION); assert.equal(up.best.noel, 2214); assert.equal(up.best.port, 0); assert.deepEqual(up.challenges.medals.port, []); assert.deepEqual(up.challenges.secondary.wreck, [false, false, false]); assert.deepEqual(Object.keys(defaultChallenges().medals), LEVEL_ORDER);
+  // parcours du jour : inchangé jusqu'au 31 décembre 2026, cinq niveaux principaux ensuite, jamais le niveau saisonnier
+  for (let d = 1; d <= 31; d++) assert.ok(['canyon', 'city', 'storm'].includes(dailyCourse(`2026-12-${String(d).padStart(2, '0')}`).levelId));
+  const seen = new Set(); for (let d = 1; d <= 31; d++) for (const m of ['01', '03']) seen.add(dailyCourse(`2027-${m}-${String(d).padStart(2, '0')}`).levelId); assert.deepEqual([...seen].sort(), [...MAIN_LEVELS].sort());
 });

@@ -37,6 +37,20 @@ export function stepThings(sim, dt) {
         th.c.z = z; th.c.x = track.cx(z) + th.off + Math.sin(T * 0.7 + th.phase) * 1.2;
         break;
       }
+      case 'ship': {
+        const span = th.z0 - th.z1, u = (T * th.speed + th.phase) % (2 * span), z = th.z0 - (u < span ? u : 2 * span - u);
+        th.cs.forEach((c, k) => { c.z = z + (k - 1.5) * 3.4; c.x = track.cx(c.z) + th.off; }); th.zc = z;
+        break;
+      }
+      case 'key':
+        if (!th.taken && d < 3.6) { th.taken = true; if (sim.survivors[th.survivor]) sim.survivors[th.survivor].locked = false; ev.push({ type: 'unlock', id: th.survivor, x: th.x, z: th.z }); }
+        break;
+      case 'alert':
+        if (!th.fired && b.z < th.z) {
+          th.fired = true; const s = sim.survivors[th.survivor];
+          if (s && s.state === 'water' && !s.urgent) { s.urgent = s.timer = th.time; s.started = true; s.alert = true; ev.push({ type: 'alert', id: s.id, time: th.time }); }
+        }
+        break;
       case 'shark': {
         const a = T * th.speed + th.phase;
         th.c.x = track.cx(th.z) + Math.sin(a) * th.amp; th.c.z = th.z + Math.sin(a * 2) * 3; th.vx = Math.cos(a);
@@ -65,7 +79,8 @@ export function stepThings(sim, dt) {
         th.warn = ph > th.cycle - 1.8 ? (ph - (th.cycle - 1.8)) / 1.8 : 0;
         if (ph < th.ph) {                                  // l'éclair tombe à la fin du cycle
           th.flash = 0.25;
-          if (d < th.r) hurt(sim, 16, 'bolt', th); else ev.push({ type: 'bolt', x: th.x, z: th.z, hit: false, near: d < 70 });
+          const kind = th.crane ? 'crane' : 'bolt';
+          if (d < th.r) { hurt(sim, 16, kind, th); if (th.crane) sim.craneHits = (sim.craneHits || 0) + 1; } else ev.push({ type: kind, x: th.x, z: th.z, hit: false, near: d < 70 });
           knock(sim, th.x, th.z, th.r);
         }
         th.ph = ph; if (th.flash > 0) th.flash -= dt;
