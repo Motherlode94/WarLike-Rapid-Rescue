@@ -19,7 +19,7 @@ async def main():
         b = await p.chromium.launch(executable_path=exe, args=['--no-proxy-server', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--ignore-gpu-blocklist'])
         page = await (await b.new_context(viewport={'width': 1280, 'height': 720})).new_page()
         await page.goto(url); await page.wait_for_function('window.__rr && window.__rr.sim'); await page.evaluate("__rr.stage.dynRes = false")
-        for level in ('canyon', 'city', 'storm'):
+        for level in (sys.argv[2].split(',') if len(sys.argv) > 2 else ('canyon', 'city', 'storm')):
             for q in ('low', 'medium', 'high'):
                 await page.evaluate(f"__rr.quit(); document.querySelector('.seg[data-setting=quality] [data-v={q}]').click(); __rr.play('{level}'); document.getElementById('perfBench').textContent = ''")
                 await page.wait_for_timeout(1500); start = await page.evaluate("({ calls: __rr.stage.renderer.info.render.calls, tris: __rr.stage.renderer.info.render.triangles })")

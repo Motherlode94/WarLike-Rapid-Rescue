@@ -92,6 +92,8 @@ Ce niveau reprend le thème de glace prévu pour RR.14 (Arctique) ; la glace à 
 | Compatibilité | Règles n° 1 inchangées, replays et codes antérieurs valides, codes `R3-` pour les nouveaux niveaux, sauvegarde v0.8 migrée | Fait, testé |
 | Correctif | Intervention d'urgence : les objets liés à un naufragé suivaient mal la renumérotation (risque d'erreur d'affichage sur la Ville inondée) | Corrigé |
 
+**v0.9.1** : pontons de service et ducs-d'Albe au Port, morceaux de coque en haute mer (à la place des toits et des îlots arborés repris d'autres niveaux) ; mesures graphiques des trois derniers niveaux ; analyse de l'échec du pilote automatique au Port en Intervention d'urgence.
+
 Reste à faire sur ces lots : équilibrage par des joueurs, mécaniques nouvelles dans les trois premiers niveaux, physique propre aux embarcations remorquées.
 
 ## Calendrier événementiel (vision à long terme, rien de commencé)

@@ -3,7 +3,7 @@
 Jeu de sauvetage nautique en 3D, autonome et Web-first : pilotez un bateau de secours dans un canyon, récupérez les naufragés (trois à bord, les suivants remorqués sur des bouées), évitez rochers, troncs et îlots, puis débarquez tout le monde dans les zones sûres.
 
 - **Jouer** : https://warlike-rapid-rescue.pages.dev/
-- **Version** : 0.9.0 — cinq niveaux principaux, un niveau saisonnier (règles de simulation n° 1, format de replay n° 2)
+- **Version** : 0.9.1 — cinq niveaux principaux, un niveau saisonnier (règles de simulation n° 1, format de replay n° 2)
 - **Plateformes** : Android, PC et tablette, à priorité égale (navigateur avec WebGL 2).
 - Indépendant de WarLike Engine. Aucun service payant, aucune étape de build.
 
@@ -31,7 +31,7 @@ Deux niveaux principaux s'ajoutent, jouables dans les sept modes et avec les six
 
 - Trois **cargos** font la navette le long d'un bord du chenal (trafic mobile, quatre cercles de collision chacun).
 - **Conteneurs flottants** à la dérive et épaves de conteneurs.
-- Sept **grues** : un conteneur descend pendant l'avertissement puis tombe ; rester dans le cercle coûte environ 16 % de coque, selon le bateau. Appels de dessin mesurés au départ en profil élevé : 150 (Port) et 109 (Naufrage), dans la fourchette des niveaux optimisés en v0.7.
+- Sept **grues** : un conteneur descend pendant l'avertissement puis tombe ; rester dans le cercle coûte environ 16 % de coque, selon le bateau. Mesures graphiques des deux niveaux : [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
 - **Quais et passages étroits** : trois rangées de piles, deux écluses.
 - Deux dockers réfugiés **sur les ouvrages** (il faut s'arrêter à côté), un grutier coincé, trois naufragés regroupés autour d'une épave.
 
@@ -249,10 +249,9 @@ Cloudflare Pages sert la racine du dépôt telle quelle (branche `main`, aucune 
 
 L'état exact de chaque vérification, émulée ou physique, est dans [docs/CERTIFICATION.md](docs/CERTIFICATION.md).
 
-- **Port industriel en Intervention d'urgence** : le pilote automatique y échoue (trois personnes emportées avant qu'il n'arrive). Rien n'indique que ce soit infaisable pour un joueur, mais ce n'est pas démontré.
+- **Port industriel en Intervention d'urgence** : le pilote automatique y échoue. La trace montre qu'il freine devant les grues et les piles puis passe à sept unités de la première personne sans la viser : c'est une faiblesse du pilote. Par construction, chaque compte à rebours (22 s, lancé à 80 unités) laisse le temps d'arriver à une vitesse moyenne de 8 unités par seconde, soit un tiers de la vitesse maximale, arrêt près d'un ouvrage compris. Aucun joueur ne l'a encore confirmé.
 - **Sauvetage intégral sur le Naufrage** : un appel de détresse manqué fait échouer la partie ; le pilote automatique n'y parvient pas.
 - **Remorquage des canots** : ce sont les passagers qui sont remorqués, le canot les accompagne à l'écran ; il n'a pas de physique propre.
-- **Port** : les dockers attendent sur des toits repris de la Ville inondée ; les îlots arborés du générateur apparaissent aussi en haute mer.
 - **Équilibrage des deux niveaux** : réglé au pilote automatique seulement (7 à 12 personnes sauvées selon le bateau).
 - **Durée des tests** : `npm test` prend environ six minutes depuis que chaque niveau est joué par les six bateaux.
 

@@ -49,6 +49,16 @@ export function buildProps(world, track, theme = 'canyon') {
       const trunk = add(new THREE.CylinderGeometry(0.5, 0.58, o.len, 7), logMat, 0, 0, 0, g); trunk.rotation.z = Math.PI / 2;
       for (const s of [-1, 1]) { const c = add(new THREE.CylinderGeometry(0.42, 0.42, 0.04, 7), cutMat, s * o.len / 2, 0, 0, g); c.rotation.z = Math.PI / 2; }
       const br = add(new THREE.CylinderGeometry(0.1, 0.16, 1.2, 5), logMat, o.len * 0.2, 0.55, 0.1, g); br.rotation.z = -0.5;
+    } else if (theme === 'sea') {                      // haute mer : morceau de coque retourné, pas d'îlot arboré
+      const g = new THREE.Group(); g.position.set(o.x, 0, o.z); g.rotation.set(0.12, o.yaw, 0.2); group.add(g);
+      const hull = new THREE.MeshStandardMaterial({ color: 0x1c2f3d, flatShading: true, roughness: 0.7 }), keel = new THREE.MeshStandardMaterial({ color: 0xb3262e, flatShading: true, roughness: 0.8 });
+      const h = add(new THREE.SphereGeometry(o.r * 1.02, 9, 6, 0, 6.283, 0, 1.5708), keel, 0, -0.15, 0, g); h.scale.y = 0.55;
+      add(new THREE.BoxGeometry(o.r * 1.5, 0.25, 0.3), hull, 0, o.r * 0.55, 0, g);
+    } else if (theme === 'port') {                     // port : duc-d'Albe (massif d'amarrage en béton)
+      const g = new THREE.Group(); g.position.set(o.x, 0, o.z); g.rotation.y = o.yaw; group.add(g);
+      const conc = new THREE.MeshStandardMaterial({ color: 0x8d9399, flatShading: true, roughness: 1 }), yel = new THREE.MeshStandardMaterial({ color: 0xffc928, flatShading: true, roughness: 0.8 });
+      add(new THREE.CylinderGeometry(o.r * 0.95, o.r * 1.02, 1.5, 10), conc, 0, 0.35, 0, g); add(new THREE.CylinderGeometry(o.r * 0.98, o.r * 0.98, 0.18, 10), yel, 0, 1.0, 0, g);
+      for (const a of [0.4, 2.5, 4.6]) add(new THREE.CylinderGeometry(0.16, 0.2, 0.5, 6), yel, Math.cos(a) * o.r * 0.5, 1.35, Math.sin(a) * o.r * 0.5, g);
     } else {                                          // îlot
       const g = new THREE.Group(); g.position.set(o.x, 0, o.z); g.rotation.y = o.yaw; group.add(g);
       add(new THREE.CylinderGeometry(o.r * 0.72, o.r * 1.02, 1.0, 11), sandMat, 0, 0.2, 0, g);

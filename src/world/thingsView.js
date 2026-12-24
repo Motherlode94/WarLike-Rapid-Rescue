@@ -50,6 +50,9 @@ export function buildThings(sim, boatView, fx, quality) {
         const g = new THREE.Group(); g.position.set(th.x, 0, th.z); g.rotation.y = th.yaw; stat.add(g);
         if (snowy) {                                      // iceberg : le naufragé attend sur le replat
           add(new THREE.CylinderGeometry(1.9, 2.5, 1.5, 7), ice, 0, 0.55, 0, g); add(new THREE.ConeGeometry(1.0, 2.2, 5), ice, 0.9, 2.2, -0.8, g); add(new THREE.CylinderGeometry(1.85, 1.9, 0.14, 7), snowMat, 0, 1.36, 0, g);
+        } else if (sim.level.theme === 'port') {          // ponton de service en béton : le docker attend dessus
+          add(new THREE.BoxGeometry(3.8, 1.5, 3.8), concrete, 0, 0.62, 0, g); add(new THREE.BoxGeometry(3.9, 0.12, 3.9), std(0xffc928), 0, 1.3, 0, g); add(new THREE.BoxGeometry(1.7, 0.1, 1.7), std(0x8c8c8c), 0, 1.4, 0, g);
+          for (const [dx, dz] of [[-1.6, -1.6], [1.6, 1.6]]) add(new THREE.CylinderGeometry(0.16, 0.2, 0.5, 6), steel, dx, 1.62, dz, g); add(new THREE.BoxGeometry(0.5, 1.6, 0.08), steel, 0, 0.6, 1.95, g);
         } else {
         add(new THREE.BoxGeometry(3.6, 1.2, 3.6), std(0xd8cfc0), 0, 0.2, 0, g);
         for (const s of [-1, 1]) { const m = add(new THREE.BoxGeometry(2.3, 0.18, 4), std(0xa8452f), s * 0.95, 1.1, 0, g); m.rotation.z = -s * 0.5; }

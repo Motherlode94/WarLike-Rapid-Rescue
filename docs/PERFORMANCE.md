@@ -48,6 +48,24 @@ Le niveau Ville affichait environ 430 appels au départ en profil élevé (566 p
 
 Le nombre d'appels au départ est divisé par trois à quatre ; le temps par image en rendu logiciel baisse d'environ 10 %, ce rendu étant surtout limité par le remplissage des pixels (eau, ciel) et non par le nombre d'appels. Sur un téléphone, où le coût par appel pèse davantage, le gain attendu est plus net, mais **il reste à mesurer**.
 
+## Niveaux ajoutés en v0.8 et v0.9
+
+Même méthode (`python3 tools/perf-matrix.py docs/perf-v0.9.json port,wreck,noel`), relevés bruts dans `docs/perf-v0.9.json`. Ces niveaux sont construits avec les géométries fusionnées dès l'origine : il n'y a pas de valeur « avant ».
+
+| Niveau | Profil | Appels au départ | Appels en survol | Triangles en survol | Temps par image (rendu logiciel) |
+| --- | --- | --- | --- | --- | --- |
+| Port industriel | bas | 108 | 55 | 14171 | 93.6 ms |
+| Port industriel | moyen | 110 | 55 | 33043 | 125.5 ms |
+| Port industriel | élevé | 110 | 56 | 65881 | 164.6 ms |
+| Naufrage en haute mer | bas | 113 | 54 | 11364 | 84.9 ms |
+| Naufrage en haute mer | moyen | 131 | 64 | 30917 | 111.6 ms |
+| Naufrage en haute mer | élevé | 143 | 68 | 63629 | 143 ms |
+| Fjord de Noël | bas | 142 | 82 | 17366 | 103.2 ms |
+| Fjord de Noël | moyen | 148 | 94 | 44380 | 130.4 ms |
+| Fjord de Noël | élevé | 148 | 96 | 81985 | 149.1 ms |
+
+Les trois niveaux restent dans la fourchette des niveaux optimisés en v0.7 (86 à 174 appels au départ en profil élevé). Mêmes réserves : rendu logiciel, aucun relevé sur appareil réel.
+
 ## Étudié, non retenu pour l'instant
 
 - **Niveaux de détail (LOD)** : après fusion, les objets lointains coûtent peu d'appels ; le nombre de triangles reste modeste (moins de 110 000 en profil élevé). À reprendre si un relevé réel montre une limite sur les triangles.

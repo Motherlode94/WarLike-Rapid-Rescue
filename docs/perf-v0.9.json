@@ -1,0 +1,105 @@
+{
+ "version": "0.9.1",
+ "renderer": "Chrome sans \u00e9cran, SwiftShader (rendu logiciel), 1280\u00d7720",
+ "rows": [
+  {
+   "level": "port",
+   "quality": "low",
+   "startCalls": 108,
+   "startTriangles": 19734,
+   "calls": 55,
+   "triangles": 14171,
+   "frameMs": 93.6,
+   "worstMs": 133.3,
+   "memMb": 13
+  },
+  {
+   "level": "port",
+   "quality": "medium",
+   "startCalls": 110,
+   "startTriangles": 38740,
+   "calls": 55,
+   "triangles": 33043,
+   "frameMs": 125.5,
+   "worstMs": 200,
+   "memMb": 17
+  },
+  {
+   "level": "port",
+   "quality": "high",
+   "startCalls": 110,
+   "startTriangles": 71508,
+   "calls": 56,
+   "triangles": 65881,
+   "frameMs": 164.6,
+   "worstMs": 250,
+   "memMb": 38
+  },
+  {
+   "level": "wreck",
+   "quality": "low",
+   "startCalls": 113,
+   "startTriangles": 16084,
+   "calls": 54,
+   "triangles": 11364,
+   "frameMs": 84.9,
+   "worstMs": 150.1,
+   "memMb": 12
+  },
+  {
+   "level": "wreck",
+   "quality": "medium",
+   "startCalls": 131,
+   "startTriangles": 35482,
+   "calls": 64,
+   "triangles": 30917,
+   "frameMs": 111.6,
+   "worstMs": 200,
+   "memMb": 15
+  },
+  {
+   "level": "wreck",
+   "quality": "high",
+   "startCalls": 143,
+   "startTriangles": 68274,
+   "calls": 68,
+   "triangles": 63629,
+   "frameMs": 143,
+   "worstMs": 216.7,
+   "memMb": 17
+  },
+  {
+   "level": "noel",
+   "quality": "low",
+   "startCalls": 142,
+   "startTriangles": 23012,
+   "calls": 82,
+   "triangles": 17366,
+   "frameMs": 103.2,
+   "worstMs": 183.3,
+   "memMb": 18
+  },
+  {
+   "level": "noel",
+   "quality": "medium",
+   "startCalls": 148,
+   "startTriangles": 50000,
+   "calls": 94,
+   "triangles": 44380,
+   "frameMs": 130.4,
+   "worstMs": 216.7,
+   "memMb": 26
+  },
+  {
+   "level": "noel",
+   "quality": "high",
+   "startCalls": 148,
+   "startTriangles": 87632,
+   "calls": 96,
+   "triangles": 81985,
+   "frameMs": 149.1,
+   "worstMs": 216.7,
+   "memMb": 27
+  }
+ ]
+}
