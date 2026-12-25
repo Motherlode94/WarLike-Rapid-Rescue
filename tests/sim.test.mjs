@@ -325,7 +325,7 @@ test('garage : achats, grade requis, améliorations, cosmétiques', () => {
 
 test('sauvegarde : migration des versions 0.1 à 0.3 et résistance aux données abîmées', () => {
   const v2 = migrate({ settings: { quality: 'low', volume: 0.2 }, best: { classic: 1316, random: 900 }, runs: 7 });
-  assert.equal(v2.version, SAVE_VERSION); assert.ok(SAVE_VERSION >= 9); assert.equal(v2.settings.ghost, 'best'); assert.deepEqual(Object.keys(v2.challenges.medals), LEVEL_ORDER); assert.equal(v2.best.canyon, 1316); assert.equal(v2.best.random, 900); assert.equal(v2.best.classic, undefined);
+  assert.equal(v2.version, SAVE_VERSION); assert.ok(SAVE_VERSION >= 10); assert.equal(v2.settings.ghost, 'best'); assert.deepEqual(Object.keys(v2.challenges.medals), LEVEL_ORDER); assert.equal(v2.best.canyon, 1316); assert.equal(v2.best.random, 900); assert.equal(v2.best.classic, undefined);
   assert.equal(v2.settings.quality, 'low'); assert.equal(v2.settings.controls, 'joystick'); assert.equal(v2.runs, 7); assert.equal(v2.profile.boat, 'zodiac');
   const v3 = migrate({ best: { canyon: 10, city: 20, storm: 30 }, stars: { city: 2 } }); assert.equal(v3.stars.city, 2); assert.equal(v3.best.storm, 30); assert.equal(v3.profile.coins, 0);
   const bad = migrate({ profile: { coins: -50, xp: 'abc', boat: 'sous-marin', boats: { hover: { hull: 99, engine: -3 }, faux: {} }, cosmetics: { paint: 'pink' }, owned: { paint: ['inexistant'] } } });
@@ -699,4 +699,46 @@ test('v0.9 : Port industriel et Naufrage en haute mer — mécaniques propres, s
   // parcours du jour : inchangé jusqu'au 31 décembre 2026, cinq niveaux principaux ensuite, jamais le niveau saisonnier
   for (let d = 1; d <= 31; d++) assert.ok(['canyon', 'city', 'storm'].includes(dailyCourse(`2026-12-${String(d).padStart(2, '0')}`).levelId));
   const seen = new Set(); for (let d = 1; d <= 31; d++) for (const m of ['01', '03']) seen.add(dailyCourse(`2027-${m}-${String(d).padStart(2, '0')}`).levelId); assert.deepEqual([...seen].sort(), [...MAIN_LEVELS].sort());
+});
+
+test('campagne (v0.11) : missions, déblocage, étoiles payées une fois, sauvegarde, faisabilité au pilote automatique', async () => {
+  const C = await import('../src/missions/campaign.js'), { computeRewards } = await import('../src/progress/economy.js');
+  assert.equal(C.CAMPAIGN.length, 5); assert.equal(C.MISSIONS.length, 15); assert.equal(C.MAX_STARS, 45);
+  assert.equal(new Set(C.MISSIONS.map(m => m.id)).size, 15); assert.equal(new Set(C.MISSIONS.map(m => m.course.seed)).size, 15);
+  assert.deepEqual([...new Set(C.MISSIONS.map(m => m.course.level))].sort(), ['canyon', 'city', 'port', 'storm', 'wreck']);
+  assert.deepEqual([...new Set(C.MISSIONS.map(m => m.course.rules.mode))].sort(), ['arcade', 'endless', 'full', 'survival', 'time', 'urgent']);
+  for (const m of C.MISSIONS) {                            // chaque mission est un parcours ordinaire : code valide, retrouvée par son parcours
+    const back = decodeCourse(encodeCourse(m.course)); assert.ok(back.ok, m.id); assert.deepEqual(back.course, m.course); assert.equal(C.missionForCourse(back.course).id, m.id);
+    assert.equal(m.goals.length, 3); assert.ok(m.title && m.brief && C.missionLabel(m));
+  }
+  assert.equal(C.missionForCourse({ level: 'canyon', seed: 94, rules: { d: 1, m: 0, mode: 'arcade' }, boat: null }), null);
+  assert.equal(C.missionForCourse({ ...C.MISSIONS[0].course, boat: 'hover' }), null, 'un bateau imposé différent n\'est plus la mission');
+  // déblocage par le total d'étoiles
+  const save = defaultSave(); assert.deepEqual(save.campaign, { stars: {}, chapters: [] });
+  assert.deepEqual(C.CAMPAIGN.map(ch => C.chapterOpen(save.campaign, ch)), [true, false, false, false, false]); assert.deepEqual(C.CAMPAIGN.map(ch => ch.need), [0, 5, 12, 20, 28]);
+  for (let i = 1; i < C.CAMPAIGN.length; i++) assert.ok(C.CAMPAIGN[i].need <= i * 9 - 2, 'un chapitre doit pouvoir s\'ouvrir sans tout réussir à trois étoiles');
+  // étoiles : payées une seule fois, jamais retirées, rien pour une partie abandonnée
+  const m1 = C.MISSIONS[0], sim = createSim(m1.course.seed, m1.course.level, undefined, m1.course.rules), fake = (saved, hits) => { sim.state = 'done'; sim.stats.hits = hits; return { success: saved >= 9, saved, hull: 100, dogs: 0 }; };
+  sim.state = 'play'; assert.equal(C.awardCampaign(save, m1, { success: true, saved: 14 }, sim).lines.length, 0, 'abandon : rien');
+  let a = C.awardCampaign(save, m1, fake(9, 3), sim); assert.equal(a.stars, 1); assert.deepEqual(a.lines.map(l => l.coins), [C.STAR_COINS]);
+  a = C.awardCampaign(save, m1, fake(12, 3), sim); assert.equal(a.stars, 2); assert.equal(a.gained, 1); assert.equal(a.lines[0].coins, C.STAR_COINS);
+  a = C.awardCampaign(save, m1, fake(9, 3), sim); assert.equal(a.stars, 1); assert.equal(a.best, 2); assert.equal(a.lines.length, 0, 'une moins bonne partie ne retire ni ne repaie rien');
+  a = C.awardCampaign(save, m1, fake(5, 0), sim); assert.equal(a.stars, 0, 'sans l\'objectif principal, aucune étoile');
+  a = C.awardCampaign(save, m1, fake(14, 0), sim); assert.equal(a.stars, 3); assert.equal(save.campaign.stars.c1m1, 3);
+  for (const m of C.CAMPAIGN[0].missions.slice(1)) save.campaign.stars[m.id] = 1;
+  a = C.awardCampaign(save, m1, fake(14, 0), sim); assert.deepEqual(a.lines.map(l => l.coins), [C.CHAPTER_COINS]); assert.equal(C.awardCampaign(save, m1, fake(14, 0), sim).lines.length, 0, 'chapitre payé une fois');
+  assert.equal(C.totalStars(save.campaign), 5); assert.ok(C.chapterOpen(save.campaign, C.CAMPAIGN[1]));
+  // sauvegarde : v0.10 sans campagne, puis données abîmées
+  const old = defaultSave(); old.version = 9; delete old.campaign; old.profile.coins = 321; const up = migrate(JSON.parse(JSON.stringify(old))); assert.equal(up.version, SAVE_VERSION); assert.deepEqual(up.campaign, { stars: {}, chapters: [] }); assert.equal(up.profile.coins, 321);
+  const bad = migrate({ campaign: { stars: { c1m1: 9, inconnu: 3, c1m2: -2, c2m1: '2' }, chapters: ['c1', 'c1', 'zz', 4] } }); assert.deepEqual(bad.campaign, { stars: { c1m1: 3, c2m1: 2 }, chapters: ['c1'] });
+  assert.deepEqual(migrate(JSON.parse(JSON.stringify(save))).campaign, save.campaign);
+  // faisabilité : le pilote automatique joue chaque mission ; il doit obtenir au moins une étoile hors Sauvetage intégral
+  let total = 0;
+  for (const m of C.MISSIONS) {
+    const { sim: s, replay } = recordBotRun(m.course, m.course.boat || 'zodiac'), r = computeResult(s), ev = C.evaluateMission(m, r, s); total += ev.stars;
+    console.log(`  ${m.id} ${m.course.level}/${m.course.rules.mode} : ${s.state}, ${r.saved} sauvés, ${ev.stars} étoile(s)`);
+    assert.ok(analyzeReplay(replay).ok, m.id); assert.ok(computeRewards(r, s).coins >= 0);
+    if (m.course.rules.mode !== 'full') assert.ok(ev.stars >= 1, `${m.id} : aucune étoile au pilote automatique`);
+  }
+  console.log(`  total au pilote automatique : ${total} / ${C.MAX_STARS}`); assert.ok(total >= 12, 'le deuxième chapitre doit être atteignable');
 });

@@ -107,6 +107,14 @@ Reste à faire sur ces lots : équilibrage par des joueurs, mécaniques nouvelle
 
 **v0.10.1** : ombres recalculées à chaque image et calées sur les texels (tremblement de l'ombre du bateau introduit en v0.7, scintillement présent depuis la v0.2) ; balayage de l'affichage à horloge simulée (`tools/scan-render.py`), sans autre défaut trouvé.
 
+## v0.11 — campagne (publié)
+
+| Lot | Contenu | État |
+| --- | --- | --- |
+| RR.18 Campagne | Cinq chapitres, quinze missions sur les cinq niveaux principaux et six modes, trois étoiles par mission, déblocage par étoiles, récompenses payées une fois | Fait. Réglé au pilote automatique (31 étoiles sur 45) |
+| Compatibilité | Simulation inchangée, sauvegarde v0.10 migrée, missions jouables par code | Fait, testé |
+| Correctif | La carte de campagne ne déclenche plus le lancement d'un niveau inexistant | Corrigé avant publication |
+
 ## Calendrier événementiel (vision à long terme, rien de commencé)
 
 Chaque événement devient un niveau ou un ensemble de défis rangé dans « Événements saisonniers », disponible toute l'année une fois sorti. Aucun n'est lancé tant que le propriétaire ne l'a pas demandé.
@@ -139,7 +147,7 @@ Voir `docs/CERTIFICATION.md`. Aucune plateforme n'est certifiée tant que ces es
 | Version | Lot | Contenu |
 | --- | --- | --- |
 | à planifier | RR.20 (reste) | Carte de résultat exportable en image, comparaison côte à côte de deux replays |
-| à planifier | RR.18 (reste) | Campagne ; équilibrage des modes par des joueurs ; modificateurs propres aux modes |
+| à planifier | RR.18 (reste) | Équilibrage des modes et de la campagne par des joueurs ; modificateurs propres aux modes ; récit et illustrations de campagne |
 | 0.7+ | RR.19 Simulation aquatique | Courants variables, vagues plus fortes, météo changeante, réactions des passagers, en gardant les profils graphiques modestes |
 | 0.8+ | RR.14 à RR.17 Environnements | Arctique (icebergs dérivants, glace à briser, brouillard), Jungle (cascades, lianes, rapides), Port industriel (cargos en manœuvre, conteneurs flottants, grues), Naufrage (évacuation massive, coque qui s'incline, canots). Chaque niveau apporte ses mécaniques |
 | à planifier | RR.14, RR.17 (reste) | Arctique (glace à briser), Jungle ; le Port et le Naufrage sont faits en v0.9 |

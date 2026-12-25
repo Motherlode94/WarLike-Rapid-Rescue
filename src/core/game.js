@@ -25,6 +25,8 @@ import { loadSave, storeSave } from '../save/save.js';
 import { loadout, applyRewards, selectBoat } from '../save/profile.js';
 import { MODES } from '../missions/modes.js';
 import { createCert } from '../ui/cert.js';
+import { missionForCourse, awardCampaign } from '../missions/campaign.js';
+import { createCampaignUI } from '../ui/campaignUI.js';
 import { computeRewards } from '../progress/economy.js';
 import { createGarage, renderWallet } from '../ui/garage.js';
 import { createJournal, renderSecondary } from '../ui/journal.js';
@@ -118,7 +120,7 @@ export function startGame() {
     mount(newSim(course)); pickGhost(); state = 'play';
     menus.hide(); hud.show(true); input.setMode(save.settings.controls); input.show(true);
     hud.toast(course.mode === 'city' ? 'Arrêtez-vous près des toits pour embarquer les habitants' : course.mode === 'storm' ? 'Prenez les vagues de face et visez les tremplins' : course.mode === 'port' ? 'Méfiez-vous des cargos et des grues ; les bouées jaunes libèrent les personnes coincées' : course.mode === 'wreck' ? 'Cherchez les passagers dans la brume et remorquez les canots' : course.mode === 'noel' ? 'Ramassez les cadeaux et méfiez-vous des glaçons à la dérive'
-      : sim.mode !== 'arcade' ? `${MODES[sim.mode].name} : ${MODES[sim.mode].goal}` : course.mode === 'custom' ? `Parcours personnalisé : ${courseLabel(course)}` : `Sauvez au moins ${OBJECTIVE} naufragés et rejoignez l'arrivée`);
+      : missionForCourse(course) ? `${missionForCourse(course).title} — ${missionForCourse(course).brief}` : sim.mode !== 'arcade' ? `${MODES[sim.mode].name} : ${MODES[sim.mode].goal}` : course.mode === 'custom' ? `Parcours personnalisé : ${courseLabel(course)}` : `Sauvez au moins ${OBJECTIVE} naufragés et rejoignez l'arrivée`);
   }
   function pause() { if (state !== 'play') return; state = 'pause'; input.show(false); saveRun(); renderSecondary(save, sim.level.id, course.mode); $('endFree').hidden = sim.mode !== 'free'; menus.show('pause'); }
   // Exploration libre : c'est le joueur qui décide de la fin. Les récompenses ne portent que sur les personnes réellement sauvées.
@@ -216,6 +218,7 @@ export function startGame() {
   const cert = createCert({ stage, perf, runHeader: () => (recorder && recorder.steps && sim ? runHeader() : null) });
   { const cb = document.createElement('button'); cb.className = 'go alt'; cb.id = 'openCert'; cb.textContent = 'Certifier cet appareil'; cb.addEventListener('click', () => cert.open()); const anchor = $('closeSettings'); anchor.parentElement.insertBefore(cb, anchor); }
   if (query.has('cert')) cert.open();
+  const campaignUI = createCampaignUI({ save: () => save, play }); let lastCampaign = null;
   $('openCourse').addEventListener('click', () => { courseUI.open(); menus.show('custom'); });
   $('closeCourse').addEventListener('click', () => menus.show('menu'));
 
@@ -227,12 +230,15 @@ export function startGame() {
     if (own2) { if (record) save.best[key] = r.score; save.stars[key] = Math.max(save.stars[key] || 0, r.stars); }
     const rw = computeRewards(r, sim), ch = recordRun(save, { mode, levelId: sim.level.id, boat: sim.spec.id, sim, r });
     for (const l of ch.lines) { rw.lines.push(l); rw.coins += l.coins; }
+    // Campagne : si ce parcours est celui d'une mission, ses étoiles sont enregistrées (payées une seule fois).
+    const cm = missionForCourse({ ...course, rules: { ...course.rules, mode: sim.mode } }), ca = cm ? awardCampaign(save, cm, r, sim) : null;
+    if (ca) { for (const l of ca.lines) { rw.lines.push(l); rw.coins += l.coins; } campaignUI.refresh(); lastCampaign = { id: cm.id, ...ca }; }
     const up = applyRewards(save, rw, r);
     lastReplay = makeReplay(sim, recorder, course, new Date());
     const best = addReplay(replays, lastReplay); storeReplays(replays);
     save.runs++; persist();
     audio.sfx(r.sunk && sim.mode !== 'endless' ? 'sunk' : r.failed ? 'lost' : r.success ? 'win' : 'unload');
-    const label = (mode === 'random' ? `Parcours n° ${sim.seed}` : daily ? `Parcours du jour : ${sim.level.name}` : mode === 'custom' ? courseLabel({ ...course, rules: { ...course.rules, mode: sim.mode } }) : `${sim.level.num} · ${sim.level.name}`) + (r.bonus ? ` — bonus ${r.bonus}` : '');
+    const label = (cm ? `Campagne — ${cm.title} : ${'★'.repeat(ca.stars)}${'☆'.repeat(3 - ca.stars)}` : mode === 'random' ? `Parcours n° ${sim.seed}` : daily ? `Parcours du jour : ${sim.level.name}` : mode === 'custom' ? courseLabel({ ...course, rules: { ...course.rules, mode: sim.mode } }) : `${sim.level.num} · ${sim.level.name}`) + (r.bonus ? ` — bonus ${r.bonus}` : '');
     const tail = record && r.score > 0 ? ' — nouveau record !' : own2 && save.best[key] ? ' — record : ' + save.best[key] : best && !r.sunk ? ' — meilleur replay enregistré' : '';
     $('eCode').textContent = encodeCourse({ ...course, rules: { ...course.rules, mode: sim.mode } });
     setTimeout(() => { if (state === 'end') menus.showEnd(r, label + tail, rw, up, save); }, r.sunk ? 1400 : 300);
@@ -297,8 +303,8 @@ export function startGame() {
   addEventListener('keydown', e => { if (e.code === 'F3') { e.preventDefault(); perf.toggle(); } });
 
   // Les tests peuvent remplacer l'entrée du joueur (override), accélérer le temps (timeScale, maxSteps) et piloter les écrans.
-  const hook = window.__rr = { cert, VERSION, SIM_VERSION, stage, save, replays, perf, override: null, timeScale: 1, maxSteps: undefined, clock,
-    get sim() { return sim; }, get boatView() { return boatView; }, get state() { return state; }, get course() { return course; }, get rp() { return rp; }, get ghost() { return !!ghostPath; }, get lastReplay() { return lastReplay; }, get pending() { return pending; },
+  const hook = window.__rr = { cert, campaignUI, get lastCampaign() { return lastCampaign; }, VERSION, SIM_VERSION, stage, save, replays, perf, override: null, timeScale: 1, maxSteps: undefined, clock,
+    get save() { return save; }, get sim() { return sim; }, get boatView() { return boatView; }, get state() { return state; }, get course() { return course; }, get rp() { return rp; }, get ghost() { return !!ghostPath; }, get lastReplay() { return lastReplay; }, get pending() { return pending; },
     play, quit, pause, resume, openGarage, closeGarage, garage, journal, watchReplay, closeReplay, importReplay, resumeRun, saveRun, seek: s => seek(s) };
 
   // Positions précédentes, pour interpoler le rendu entre deux pas de simulation.

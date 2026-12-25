@@ -18,7 +18,7 @@ export function createMenus(save, handlers) {
   const vol = $('vol'); vol.value = Math.round(save.settings.volume * 100);
   vol.addEventListener('input', () => { save.settings.volume = vol.value / 100; handlers.onSetting('volume'); });
   const on = (id, fn) => $(id).addEventListener('click', fn);
-  document.querySelectorAll('.lvl').forEach(b => b.addEventListener('click', () => handlers.onPlay(b.dataset.level)));
+  document.querySelectorAll('.lvl[data-level]').forEach(b => b.addEventListener('click', () => handlers.onPlay(b.dataset.level)));
   on('openSettings', () => { back = 'menu'; show('settings'); }); on('pauseSettings', () => { back = 'pause'; show('settings'); });
   on('closeSettings', () => show(back));
   on('resume', () => handlers.onResume()); on('restart', () => handlers.onRestart()); on('quit', () => handlers.onQuit());
@@ -30,7 +30,7 @@ export function createMenus(save, handlers) {
     // Sélecteur de niveaux : étoiles et record de chaque niveau
     setBest(sv) {
       const c = sv.challenges, d = dailyCourse();
-      document.querySelectorAll('.lvl').forEach(b => {
+      document.querySelectorAll('.lvl[data-level]').forEach(b => {
         const k = b.dataset.level, out = b.querySelector('.lvlBest');
         if (k === 'daily') { b.querySelector('small').textContent = `${LEVELS[d.levelId].name} — parcours n° ${d.seed}, le même pour tous`; out.textContent = c.daily.key === d.key && c.daily.best ? `${'★'.repeat(c.daily.stars)}${'☆'.repeat(3 - c.daily.stars)}  ${c.daily.best} pts aujourd'hui` : "Pas encore joué aujourd'hui"; return; }
         const st = sv.stars[k] || 0, med = c.medals[k] ? ` · ${c.medals[k].length}/5 médailles` : '';

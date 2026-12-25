@@ -1,17 +1,18 @@
 // Profil du joueur : structure, migrations et achats. Fonctions pures (aucun accès au
 // stockage : voir save.js), ce qui permet de tester sauvegardes et migrations sous Node.
+import { defaultCampaign, migrateCampaign } from '../missions/campaign.js';
 import { BOATS, UPGRADES, NO_UPGRADES, upgradeCost } from '../boat/boats.js';
 import { COSMETICS, DEFAULT_COSMETICS } from '../boat/cosmetics.js';
 import { gradeFor } from '../progress/economy.js';
 import { defaultChallenges } from '../missions/challenges.js';
 
-export const SAVE_VERSION = 9;
+export const SAVE_VERSION = 10;
 
 export function defaultSave() {
   return {
     version: SAVE_VERSION,
     settings: { quality: 'auto', controls: 'joystick', camera: 'normal', volume: 0.7, ghost: 'best', diag: 'off' },
-    best: { canyon: 0, city: 0, storm: 0, noel: 0, port: 0, wreck: 0, random: 0 }, stars: { canyon: 0, city: 0, storm: 0, noel: 0, port: 0, wreck: 0, random: 0 }, runs: 0,
+    campaign: defaultCampaign(), best: { canyon: 0, city: 0, storm: 0, noel: 0, port: 0, wreck: 0, random: 0 }, stars: { canyon: 0, city: 0, storm: 0, noel: 0, port: 0, wreck: 0, random: 0 }, runs: 0,
     profile: {
       coins: 0, xp: 0, boat: 'zodiac', boats: { zodiac: { ...NO_UPGRADES } },
       cosmetics: { ...DEFAULT_COSMETICS }, owned: { paint: ['orange'], hull: ['navy'], sticker: ['none'], gear: ['none'] },
@@ -55,6 +56,7 @@ export function migrate(raw) {
     for (const k in ch.modeMedals || {}) if (Array.isArray(ch.modeMedals[k])) c.modeMedals[k] = [...new Set(ch.modeMedals[k].filter(m => typeof m === 'string'))];     // v0.7
     for (const k in ch.modeStats || {}) { const m = ch.modeStats[k]; if (m && typeof m === 'object') c.modeStats[k] = { runs: m.runs | 0, wins: m.wins | 0, saved: m.saved | 0, best: { ...(m.best || {}) }, ...(m.sector ? { sector: m.sector | 0 } : {}), ...(m.timeLeft ? { timeLeft: +m.timeLeft || 0 } : {}) }; }
   }
+  s.campaign = migrateCampaign(raw.campaign);                                          // v0.11
   return s;
 }
 

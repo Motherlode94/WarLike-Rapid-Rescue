@@ -32,7 +32,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=exe, args=ARGS)
         page = await (await b.new_context(viewport={'width': 1280, 'height': 720})).new_page()
-        page.on('pageerror', lambda e: errors.append(str(e))); page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
+        page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e))); page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
         await page.goto(url + '?fps'); await page.wait_for_function('window.__rr && window.__rr.sim')
         await page.evaluate("__rr.stage.dynRes = false; document.querySelector('.seg[data-setting=quality] [data-v=low]').click()")
 
@@ -126,7 +126,7 @@ async def main():
         # v0.9 — menus : niveaux principaux, catégorie saisonnière, enchaînement « niveau suivant »
         await page.evaluate("__rr.quit()"); await page.wait_for_timeout(300)
         cards = await page.evaluate("[...document.querySelectorAll('#levels > *')].map(e => e.dataset.level || e.id)"); print('menu :', cards)
-        assert cards == ['canyon', 'city', 'storm', 'port', 'wreck', 'random', 'daily', 'seasonal', 'noel'], 'ordre du menu inattendu'
+        assert cards == ['openCampaign', 'canyon', 'city', 'storm', 'port', 'wreck', 'random', 'daily', 'seasonal', 'noel'], 'ordre du menu inattendu'
         await page.evaluate("document.querySelector('.seg[data-setting=quality] [data-v=high]').click()")
         for lv, focus in (('port', "t => t.type === 'ship'"), ('wreck', "t => t.type === 'liner'")):
             await page.click(f'.lvl[data-level={lv}]'); await page.wait_for_timeout(1500)
@@ -167,10 +167,22 @@ async def main():
         print('canot :', tow); assert tow['towed'] >= 1 and tow['seats'] == 0, 'les passagers du canot doivent être remorqués, pas embarqués'
         await page.screenshot(path=f'{OUT}/canot-remorque.jpg', type='jpeg', quality=85); await page.evaluate("__rr.override = null; __rr.quit()")
 
+        # v0.11 — campagne : écran, chapitres verrouillés, une mission jouée en entier, étoiles enregistrées et payées une fois
+        await page.evaluate("__rr.quit()"); await page.wait_for_timeout(300); await page.click('#openCampaign'); await page.wait_for_timeout(300)
+        cp = await page.evaluate("({ chapters: [...document.querySelectorAll('#campaign [data-chapter]')].map(e => e.dataset.open), missions: document.querySelectorAll('#campaign [data-mission]').length, locked: document.querySelectorAll('#campaign [data-mission] button:disabled').length })"); print('campagne :', cp)
+        assert cp['missions'] == 15 and cp['chapters'][0] == '1' and cp['locked'] >= 3, 'écran de campagne inattendu'
+        await page.screenshot(path=f'{OUT}/campagne.jpg', type='jpeg', quality=85)
+        coins0 = await page.evaluate("__rr.save.profile.coins"); await page.click('#campaign [data-mission=c1m1] button'); await page.wait_for_timeout(600); await page.evaluate(BOT)
+        assert await run_to_end(page), 'campagne : la mission ne se termine pas'
+        cr = await page.evaluate("({ last: __rr.lastCampaign, saved: __rr.save.campaign.stars.c1m1 || 0, coins: __rr.save.profile.coins, level: __rr.sim.level.id, seed: __rr.sim.seed, card: document.querySelector('#openCampaign .lvlBest').textContent, end: document.getElementById('end').textContent.includes('Campagne') })"); print('mission c1m1 :', {k: cr[k] for k in ('saved', 'level', 'seed', 'card', 'end')}, 'étoiles', cr['last']['stars'], 'pièces +', cr['coins'] - coins0)
+        assert cr['level'] == 'canyon' and cr['seed'] == 71001 and cr['last']['id'] == 'c1m1' and cr['saved'] == cr['last']['stars'] and cr['end'], 'résultat de campagne inattendu'
+        if cr['saved']: assert cr['coins'] - coins0 >= cr['saved'] * 40 and cr['card'].startswith(str(cr['saved'])), 'étoiles non payées ou carte non mise à jour'
+        await page.evaluate("__rr.override = null; __rr.timeScale = 1; __rr.maxSteps = undefined; __rr.quit()")
+
         # Mobile émulé (ce n'est pas un téléphone réel) : écran des modes en portrait et en paysage
         for name, vp in (('portrait', {'width': 412, 'height': 915}), ('paysage', {'width': 915, 'height': 412})):
             m = await (await b.new_context(viewport=vp, has_touch=True, is_mobile=True, device_scale_factor=2)).new_page()
-            m.on('pageerror', lambda e: errors.append(str(e))); await m.goto(url); await m.wait_for_function('window.__rr && window.__rr.sim')
+            m.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e))); await m.goto(url); await m.wait_for_function('window.__rr && window.__rr.sim')
             clipped = await m.evaluate("[...document.querySelectorAll('#menu .btns.row2 .go')].filter(b => b.scrollWidth > b.clientWidth + 1).map(b => b.textContent)"); print(f'{name} : boutons qui débordent', clipped); assert not clipped, f'{name} : un bouton du menu déborde'
             await m.evaluate("document.querySelector('.lvl[data-level=noel]').scrollIntoView({block:'center'})"); await m.screenshot(path=f'{OUT}/menu-{name}.jpg', type='jpeg', quality=85)
             await m.tap('#openCourse'); await m.wait_for_timeout(400); await m.tap('#ccMode button:nth-child(7)'); await m.screenshot(path=f'{OUT}/modes-{name}.jpg', type='jpeg', quality=85)

@@ -3,7 +3,7 @@
 Jeu de sauvetage nautique en 3D, autonome et Web-first : pilotez un bateau de secours dans un canyon, récupérez les naufragés (trois à bord, les suivants remorqués sur des bouées), évitez rochers, troncs et îlots, puis débarquez tout le monde dans les zones sûres.
 
 - **Jouer** : https://warlike-rapid-rescue.pages.dev/
-- **Version** : 0.10.1 — cinq niveaux principaux, un niveau saisonnier (règles de simulation n° 1, format de replay n° 2)
+- **Version** : 0.11.0 — campagne, cinq niveaux principaux, un niveau saisonnier (règles de simulation n° 1, format de replay n° 2)
 - **Plateformes** : Android, PC et tablette, à priorité égale (navigateur avec WebGL 2).
 - Indépendant de WarLike Engine. Aucun service payant, aucune étape de build.
 
@@ -22,6 +22,26 @@ Jeu de sauvetage nautique en 3D, autonome et Web-first : pilotez un bateau de se
 - Le poste de secours à mi-parcours débarque tout le monde et répare la coque une fois (+30 %).
 - Étoiles : 1 à partir de 9 sauvés, 2 à partir de 11, 3 pour les 14.
 - « Parcours aléatoire » génère un canyon différent à chaque partie (expérimental).
+
+## Campagne (v0.11)
+
+La carte « Campagne », en tête du menu, ouvre quinze missions réparties en cinq chapitres. Chaque mission est un parcours existant avec ses règles : un niveau, un mode, une difficulté, parfois un modificateur ou un bateau imposé.
+
+| Chapitre | Étoiles requises | Missions |
+| --- | --- | --- |
+| Premiers secours | 0 | Canyon en Arcade facile, Canyon contre la montre, Ville inondée |
+| Gros temps | 5 | Archipel au patrouilleur, Ville en Survie, Archipel en Intervention d'urgence |
+| Port d'attache | 12 | Port en Arcade, Port contre la montre au bateau rapide, Canyon en Sauvetage intégral |
+| Haute mer | 20 | Naufrage en Arcade, Naufrage en Survie au bateau lourd, Archipel en Sauvetage infini |
+| Maître sauveteur | 28 | Naufrage en urgence, Ville contre la montre difficile avec courant fort, Archipel en Sauvetage intégral |
+
+- **Trois étoiles par mission** : la première pour l'objectif principal, les deux autres pour deux objectifs propres à la mission (affichés avant de jouer). Sans l'objectif principal, aucune étoile.
+- **Récompenses** : 40 pièces par étoile et 150 par chapitre terminé, payées une seule fois. Rejouer une mission ne repaie rien et ne retire jamais une étoile acquise ; une partie abandonnée ne donne rien.
+- **Déblocage** par le total d'étoiles ; aucun chapitre n'exige trois étoiles partout. Rien n'est limité dans le temps.
+- Une mission étant un parcours ordinaire, elle a son code de parcours, son replay et son fantôme ; la jouer par son code compte aussi pour la campagne.
+- Aucune règle de simulation n'a changé.
+
+Au pilote automatique, 31 étoiles sur 45 sont obtenues, avec au moins une étoile sur chaque mission sauf les deux Sauvetages intégraux, qu'il ne réussit pas.
 
 ## Finitions de la v0.10
 
@@ -216,7 +236,7 @@ npm run serve        # python3 -m http.server 8080, puis http://localhost:8080
 ## Tests
 
 ```
-npm test                                   # simulation : 39 tests, sans dépendance (environ six minutes)
+npm test                                   # simulation : 40 tests, sans dépendance (environ sept minutes)
 python3 tests/browser-smoke.py             # navigateur : nécessite Playwright (Python) et Chrome
 python3 tests/browser-modes.py             # navigateur, v0.7 : modes, contexte WebGL, diagnostic
 python3 tools/perf-matrix.py sortie.json   # relevé graphique, trois niveaux × trois profils
@@ -247,7 +267,7 @@ La simulation est pure (aucun accès au DOM ni à Three.js) et séparée du rend
 | `src/rescue` | Naufragés : logique (`rescueSim.js`), personnages et animations (`survivorView.js`) |
 | `src/towing` | Bouées et cordes : dynamique (`towSim.js`), rendu (`towView.js`) |
 | `src/world` | Tracé, génération du parcours, niveaux et mécaniques (`levels.js`, `thingsSim.js`, `thingsView.js`), berges, obstacles, zones sûres |
-| `src/missions` | Objectif, score, étoiles (`mission.js`) ; règles des sept modes (`modes.js`) ; médailles, objectifs, parcours du jour, missions, carnet, historique (`challenges.js`) |
+| `src/missions` | Objectif, score, étoiles (`mission.js`) ; campagne (`campaign.js`) ; règles des sept modes (`modes.js`) ; médailles, objectifs, parcours du jour, missions, carnet, historique (`challenges.js`) |
 | `src/input` | Clavier, tactile, manette |
 | `src/ui` | HUD, menus, garage, écran Missions |
 | `src/audio` | Moteur, eau, effets |
@@ -261,7 +281,7 @@ La simulation est pure (aucun accès au DOM ni à Three.js) et séparée du rend
 
 Cloudflare Pages sert la racine du dépôt telle quelle (branche `main`, aucune commande de build). `sw.js` met le jeu en cache pour l'installation PWA et le jeu hors ligne ; après tout ajout de fichier ou changement de `VERSION` (`src/core/config.js`), lancer `node tools/gen-sw.mjs` (un test le vérifie).
 
-## Limites connues (v0.9)
+## Limites connues (v0.11)
 
 L'état exact de chaque vérification, émulée ou physique, est dans [docs/CERTIFICATION.md](docs/CERTIFICATION.md).
 
@@ -271,6 +291,7 @@ L'état exact de chaque vérification, émulée ou physique, est dans [docs/CERT
 - **Équilibrage des deux niveaux** : réglé au pilote automatique seulement (7 à 12 personnes sauvées selon le bateau).
 - **Durée des tests** : `npm test` prend environ six minutes depuis que chaque niveau est joué par les six bateaux.
 
+- **Campagne** : difficulté et seuils d'étoiles réglés au pilote automatique seulement. Les deux Sauvetages intégraux (chapitres 3 et 5) n'ont été réussis ni par le pilote ni par un joueur ; les chapitres se débloquent sans eux.
 - **Fjord de Noël** : réglé au pilote automatique seulement, qui le trouve plutôt facile (un choc en moyenne, quatre cadeaux sur six). Difficulté à ajuster après essais par des joueurs.
 
 - **Glissements du bateau signalés par un joueur.** Le balayage de la v0.10 ne trouve aucun à-coup dans la simulation, mais de longs glissements le long des parois : c'est le comportement voulu des collisions (le bateau glisse au lieu de rebondir), désormais signalé par une gerbe et un bruit. Si le défaut signalé est autre chose, il reste à reproduire sur l'appareil concerné, avec l'assistant de certification. Deux causes plausibles ont été traitées : en v0.6 le pas fixe avec rendu interpolé et l'hystérésis de la résolution dynamique ; en v0.7 l'alignement des berges et rochers affichés sur leur limite de collision réelle (le bateau pouvait buter sur une limite qu'on ne voyait pas). Le panneau de diagnostic et son export servent à trancher sur l'appareil concerné.
