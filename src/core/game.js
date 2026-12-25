@@ -298,7 +298,7 @@ export function startGame() {
 
   // Les tests peuvent remplacer l'entrée du joueur (override), accélérer le temps (timeScale, maxSteps) et piloter les écrans.
   const hook = window.__rr = { cert, VERSION, SIM_VERSION, stage, save, replays, perf, override: null, timeScale: 1, maxSteps: undefined, clock,
-    get sim() { return sim; }, get state() { return state; }, get course() { return course; }, get rp() { return rp; }, get ghost() { return !!ghostPath; }, get lastReplay() { return lastReplay; }, get pending() { return pending; },
+    get sim() { return sim; }, get boatView() { return boatView; }, get state() { return state; }, get course() { return course; }, get rp() { return rp; }, get ghost() { return !!ghostPath; }, get lastReplay() { return lastReplay; }, get pending() { return pending; },
     play, quit, pause, resume, openGarage, closeGarage, garage, journal, watchReplay, closeReplay, importReplay, resumeRun, saveRun, seek: s => seek(s) };
 
   // Positions précédentes, pour interpoler le rendu entre deux pas de simulation.

@@ -105,6 +105,8 @@ Reste à faire sur ces lots : équilibrage par des joueurs, mécaniques nouvelle
 | RR.FIX | Balayage des à-coups sur 36 parties ; retour visuel et sonore du frottement | Aucun à-coup trouvé en simulation ; glissements le long des parois signalés au joueur |
 | Équilibrage | Relevé au pilote automatique, six niveaux × six bateaux × modes | Analyse faite, aucune règle modifiée |
 
+**v0.10.1** : ombres recalculées à chaque image et calées sur les texels (tremblement de l'ombre du bateau introduit en v0.7, scintillement présent depuis la v0.2) ; balayage de l'affichage à horloge simulée (`tools/scan-render.py`), sans autre défaut trouvé.
+
 ## Calendrier événementiel (vision à long terme, rien de commencé)
 
 Chaque événement devient un niveau ou un ensemble de défis rangé dans « Événements saisonniers », disponible toute l'année une fois sorti. Aucun n'est lancé tant que le propriétaire ne l'a pas demandé.

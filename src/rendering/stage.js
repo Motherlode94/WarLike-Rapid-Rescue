@@ -42,6 +42,7 @@ export function createStage(canvas) {
 
   const sky = createSky(); scene.add(sky.mesh);
 
+  const sRight = new THREE.Vector3(), sUp = new THREE.Vector3(), sP = new THREE.Vector3();
   const stage = {
     renderer, scene, camera, sky, sun, sunDir, hemi,
     qualityName: 'medium', quality: QUALITY.medium, palette: PALETTES.day,
@@ -85,11 +86,18 @@ export function createStage(canvas) {
         stage._lowT = 0;
       }
     },
+    // Le soleil suit le bateau par pas entiers de texel de la carte d'ombres : sans cela, les bords d'ombre
+    // se décalent d'une fraction de texel à chaque image et scintillent sur les berges quand le bateau avance.
     followSun(x, z) {
-      sun.target.position.set(x, 0, z); sun.position.set(x + sunDir.x * 90, sunDir.y * 90, z + sunDir.z * 90);
+      const texel = (sun.shadow.camera.right - sun.shadow.camera.left) / sun.shadow.mapSize.x;
+      sRight.set(sunDir.z, 0, -sunDir.x).normalize(); sUp.crossVectors(sunDir, sRight).normalize();      // axes de la caméra d'ombre
+      sP.set(x, 0, z); const u = Math.round(sP.dot(sRight) / texel) * texel, v = Math.round(sP.dot(sUp) / texel) * texel, w = sP.dot(sunDir);
+      sP.set(0, 0, 0).addScaledVector(sRight, u).addScaledVector(sUp, v).addScaledVector(sunDir, w);
+      sun.target.position.copy(sP); sun.position.copy(sP).addScaledVector(sunDir, 90); stage.shadowTexel = texel;
     },
-    // Ombres : la carte d'ombres n'est recalculée qu'une image sur deux (le soleil et le décor bougent peu).
-    render(t) { sky.update(t, camera); if (stage.quality.shadows) { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = (stage._sf = (stage._sf || 0) + 1) % 2 === 0; } renderer.render(scene, camera); },
+    // Ombres recalculées à chaque image. La v0.7 ne les recalculait qu'une image sur deux : l'ombre du bateau prenait alors
+    // une image de retard une fois sur deux et tremblait sous la coque (défaut corrigé en v0.10.1).
+    render(t) { sky.update(t, camera); if (stage.quality.shadows) { renderer.shadowMap.autoUpdate = true; } renderer.render(scene, camera); },
   };
   window.addEventListener('resize', () => stage.resize());
   return stage;

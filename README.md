@@ -3,7 +3,7 @@
 Jeu de sauvetage nautique en 3D, autonome et Web-first : pilotez un bateau de secours dans un canyon, récupérez les naufragés (trois à bord, les suivants remorqués sur des bouées), évitez rochers, troncs et îlots, puis débarquez tout le monde dans les zones sûres.
 
 - **Jouer** : https://warlike-rapid-rescue.pages.dev/
-- **Version** : 0.10.0 — cinq niveaux principaux, un niveau saisonnier (règles de simulation n° 1, format de replay n° 2)
+- **Version** : 0.10.1 — cinq niveaux principaux, un niveau saisonnier (règles de simulation n° 1, format de replay n° 2)
 - **Plateformes** : Android, PC et tablette, à priorité égale (navigateur avec WebGL 2).
 - Indépendant de WarLike Engine. Aucun service payant, aucune étape de build.
 
@@ -30,6 +30,14 @@ Jeu de sauvetage nautique en 3D, autonome et Web-first : pilotez un bateau de se
 - **Contact avec les berges** : un frottement prolongé contre une berge ou un obstacle produit une gerbe et un bruit, pour que le bateau qui « glisse » le long d'une paroi se voie et s'entende.
 - **Balayage des à-coups** (`node tools/scan-jitter.mjs`, résultats dans `docs/jitter-scan.json`) : 36 parties, 272 455 pas de simulation. Aucun saut de cap, une seule oscillation latérale brève ; en revanche 7 % des pas se passent au contact d'une paroi, avec des glissements continus de une à cinq secondes (jusqu'à quatorze secondes pour le bateau lourd devant une écluse du Port).
 - **Équilibrage** : relevé complet dans [docs/BALANCE.md](docs/BALANCE.md) ; aucune règle modifiée.
+
+### Recherche des à-coups à l'affichage (v0.10.1)
+
+- **Défaut trouvé et corrigé : ombres (profil élevé).** Depuis la v0.7, la carte d'ombres n'était recalculée qu'une image sur deux alors que le bateau bouge à chaque image : son ombre prenait une image de retard une fois sur deux et tremblait sous la coque. Les ombres sont de nouveau recalculées à chaque image.
+- **Défaut trouvé et corrigé : scintillement des ombres**, présent depuis la v0.2. Le soleil suivait le bateau en continu, si bien que les bords d'ombre se décalaient d'une fraction de texel à chaque image sur les berges. Il se déplace maintenant par pas entiers de texel.
+- **Chaîne horloge → pas fixe → interpolation → caméra : rien trouvé.** `python3 tools/scan-render.py` fait tourner le jeu avec une horloge simulée à 30, 60, 90 et 120 images par seconde, régulières ou non, et relève le bateau tel qu'il est dessiné : sur 15 séries de 1 500 images, aucun tremblement à l'écran et aucun saut de cap (`docs/render-scan.json`). Les variations brusques de vitesse relevées (0 à 10 par série) correspondent à des contacts avec une paroi ou à l'impact d'une vague géante.
+- **Ce que ces outils ne voient pas** : un vrai processeur graphique, un vrai écran, les pauses du navigateur. Le coût du retour aux ombres à chaque image n'a pas pu être mesuré ici : d'une série à l'autre, les temps du rendu logiciel varient de 15 à 20 %, plus que l'effet cherché.
+- **Glissement dans les passages étroits** : le courant y est plus fort par construction (2 unités par seconde en eau large, jusqu'à environ 5 quand le chenal se resserre). Le bateau y est emporté même sans gaz ; c'est voulu, mais cela peut être le « glissement à certains endroits » signalé.
 
 ## Nouveaux environnements et secours diversifiés (v0.9)
 

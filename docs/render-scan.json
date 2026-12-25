@@ -1,0 +1,499 @@
+{
+ "note": "horloge simulée, rendu logiciel ; position du bateau relevée après interpolation",
+ "rows": [
+  {
+   "level": "canyon",
+   "boat": "zodiac",
+   "hz": 60,
+   "jitter": 0,
+   "frames": 1499,
+   "speedJerks": 2,
+   "worstSpeedChange": 0.329,
+   "screenShakes": 0,
+   "headingJumps": 0,
+   "maxStepsPerFrame": 1,
+   "framesWithoutStep": 0,
+   "spots": [
+    {
+     "frame": 953,
+     "z": 178,
+     "sp": 3.4,
+     "prev": 4.8,
+     "steps": 1
+    },
+    {
+     "frame": 968,
+     "z": 179,
+     "sp": 0.9,
+     "prev": 2.2,
+     "steps": 1
+    }
+   ]
+  },
+  {
+   "level": "canyon",
+   "boat": "zodiac",
+   "hz": 60,
+   "jitter": 0.35,
+   "frames": 1499,
+   "speedJerks": 2,
+   "worstSpeedChange": 0.33,
+   "screenShakes": 0,
+   "headingJumps": 0,
+   "maxStepsPerFrame": 2,
+   "framesWithoutStep": 126,
+   "spots": [
+    {
+     "frame": 949,
+     "z": 178,
+     "sp": 3.6,
+     "prev": 4.8,
+     "steps": 1
+    },
+    {
+     "frame": 965,
+     "z": 179,
+     "sp": 0.8,
+     "prev": 2.1,
+     "steps": 1
+    }
+   ]
+  },
+  {
+   "level": "canyon",
+   "boat": "zodiac",
+   "hz": 90,
+   "jitter": 0.2,
+   "frames": 1499,
+   "speedJerks": 1,
+   "worstSpeedChange": 0.325,
+   "screenShakes": 0,
+   "headingJumps": 0,
+   "maxStepsPerFrame": 1,
+   "framesWithoutStep": 498,
+   "spots": [
+    {
+     "frame": 1448,
+     "z": 179,
+     "sp": 0.9,
+     "prev": 2.2,
+     "steps": 0
+    }
+   ]
+  },
+  {
+   "level": "canyon",
+   "boat": "zodiac",
+   "hz": 120,
+   "jitter": 0.2,
+   "frames": 1499,
+   "speedJerks": 0,
+   "worstSpeedChange": 0.044,
+   "screenShakes": 0,
+   "headingJumps": 0,
+   "maxStepsPerFrame": 1,
+   "framesWithoutStep": 749,
+   "spots": []
+  },
+  {
+   "level": "canyon",
+   "boat": "zodiac",
+   "hz": 30,
+   "jitter": 0.2,
+   "frames": 1499,
+   "speedJerks": 4,
+   "worstSpeedChange": 0.633,
+   "screenShakes": 0,
+   "headingJumps": 0,
+   "maxStepsPerFrame": 3,
+   "framesWithoutStep": 0,
+   "spots": [
+    {
+     "frame": 473,
+     "z": 178,
+     "sp": 3.3,
+     "prev": 4.5,
+     "steps": 2
+    },
+    {
+     "frame": 480,
+     "z": 179,
+     "sp": 1.1,
+     "prev": 2.8,
+     "steps": 2
+    },
+    {
+     "frame": 481,
+     "z": 179,
+     "sp": 0,
+     "prev": 1.1,
+     "steps": 2
+    },
+    {
+     "frame": 1444,
+     "z": 443,
+     "sp": 2,
+     "prev": 5.5,
+     "steps": 2
+    }
+   ]
+  },
+  {
+   "level": "city",
+   "boat": "rapide",
+   "hz": 60,
+   "jitter": 0,
+   "frames": 1499,
+   "speedJerks": 0,
+   "worstSpeedChange": 0.048,
+   "screenShakes": 0,
+   "headingJumps": 0,
+   "maxStepsPerFrame": 1,
+   "framesWithoutStep": 0,
+   "spots": []
+  },
+  {
+   "level": "city",
+   "boat": "rapide",
+   "hz": 60,
+   "jitter": 0.35,
+   "frames": 1499,
+   "speedJerks": 0,
+   "worstSpeedChange": 0.05,
+   "screenShakes": 0,
+   "headingJumps": 0,
+   "maxStepsPerFrame": 2,
+   "framesWithoutStep": 126,
+   "spots": []
+  },
+  {
+   "level": "city",
+   "boat": "rapide",
+   "hz": 90,
+   "jitter": 0.2,
+   "frames": 1499,
+   "speedJerks": 0,
+   "worstSpeedChange": 0.038,
+   "screenShakes": 0,
+   "headingJumps": 0,
+   "maxStepsPerFrame": 1,
+   "framesWithoutStep": 498,
+   "spots": []
+  },
+  {
+   "level": "city",
+   "boat": "rapide",
+   "hz": 120,
+   "jitter": 0.2,
+   "frames": 1499,
+   "speedJerks": 0,
+   "worstSpeedChange": 0.052,
+   "screenShakes": 0,
+   "headingJumps": 0,
+   "maxStepsPerFrame": 1,
+   "framesWithoutStep": 749,
+   "spots": []
+  },
+  {
+   "level": "city",
+   "boat": "rapide",
+   "hz": 30,
+   "jitter": 0.2,
+   "frames": 1499,
+   "speedJerks": 3,
+   "worstSpeedChange": 0.407,
+   "screenShakes": 0,
+   "headingJumps": 0,
+   "maxStepsPerFrame": 3,
+   "framesWithoutStep": 0,
+   "spots": [
+    {
+     "frame": 986,
+     "z": 291,
+     "sp": 4,
+     "prev": 5.9,
+     "steps": 2
+    },
+    {
+     "frame": 1032,
+     "z": 293,
+     "sp": 1.2,
+     "prev": 2.3,
+     "steps": 2
+    },
+    {
+     "frame": 1373,
+     "z": 389,
+     "sp": 2.8,
+     "prev": 4.6,
+     "steps": 2
+    }
+   ]
+  },
+  {
+   "level": "storm",
+   "boat": "hover",
+   "hz": 60,
+   "jitter": 0,
+   "frames": 1499,
+   "speedJerks": 7,
+   "worstSpeedChange": 0.719,
+   "screenShakes": 0,
+   "headingJumps": 0,
+   "maxStepsPerFrame": 1,
+   "framesWithoutStep": 0,
+   "spots": [
+    {
+     "frame": 651,
+     "z": 120,
+     "sp": 6.3,
+     "prev": 11.7,
+     "steps": 1
+    },
+    {
+     "frame": 899,
+     "z": 159,
+     "sp": 6,
+     "prev": 8.9,
+     "steps": 1
+    },
+    {
+     "frame": 900,
+     "z": 159,
+     "sp": 1.7,
+     "prev": 6,
+     "steps": 1
+    },
+    {
+     "frame": 1030,
+     "z": 172,
+     "sp": 4.1,
+     "prev": 6.9,
+     "steps": 1
+    },
+    {
+     "frame": 1267,
+     "z": 193,
+     "sp": 8.1,
+     "prev": 6,
+     "steps": 1
+    },
+    {
+     "frame": 1420,
+     "z": 203,
+     "sp": 3.1,
+     "prev": 7.7,
+     "steps": 1
+    },
+    {
+     "frame": 1421,
+     "z": 203,
+     "sp": 1.9,
+     "prev": 3.1,
+     "steps": 1
+    }
+   ]
+  },
+  {
+   "level": "storm",
+   "boat": "hover",
+   "hz": 60,
+   "jitter": 0.35,
+   "frames": 1499,
+   "speedJerks": 6,
+   "worstSpeedChange": 0.685,
+   "screenShakes": 0,
+   "headingJumps": 0,
+   "maxStepsPerFrame": 2,
+   "framesWithoutStep": 126,
+   "spots": [
+    {
+     "frame": 644,
+     "z": 120,
+     "sp": 8.2,
+     "prev": 11.7,
+     "steps": 1
+    },
+    {
+     "frame": 895,
+     "z": 159,
+     "sp": 4,
+     "prev": 8.2,
+     "steps": 1
+    },
+    {
+     "frame": 896,
+     "z": 159,
+     "sp": 1.7,
+     "prev": 4,
+     "steps": 1
+    },
+    {
+     "frame": 1025,
+     "z": 172,
+     "sp": 5.1,
+     "prev": 7,
+     "steps": 1
+    },
+    {
+     "frame": 1259,
+     "z": 193,
+     "sp": 7.6,
+     "prev": 6,
+     "steps": 2
+    },
+    {
+     "frame": 1411,
+     "z": 203,
+     "sp": 1.7,
+     "prev": 5.3,
+     "steps": 1
+    }
+   ]
+  },
+  {
+   "level": "storm",
+   "boat": "hover",
+   "hz": 90,
+   "jitter": 0.2,
+   "frames": 1499,
+   "speedJerks": 3,
+   "worstSpeedChange": 0.587,
+   "screenShakes": 0,
+   "headingJumps": 0,
+   "maxStepsPerFrame": 1,
+   "framesWithoutStep": 498,
+   "spots": [
+    {
+     "frame": 975,
+     "z": 120,
+     "sp": 6.3,
+     "prev": 10.3,
+     "steps": 0
+    },
+    {
+     "frame": 1344,
+     "z": 159,
+     "sp": 6.1,
+     "prev": 8.9,
+     "steps": 0
+    },
+    {
+     "frame": 1345,
+     "z": 159,
+     "sp": 2.5,
+     "prev": 6.1,
+     "steps": 1
+    }
+   ]
+  },
+  {
+   "level": "storm",
+   "boat": "hover",
+   "hz": 120,
+   "jitter": 0.2,
+   "frames": 1499,
+   "speedJerks": 1,
+   "worstSpeedChange": 0.306,
+   "screenShakes": 0,
+   "headingJumps": 0,
+   "maxStepsPerFrame": 1,
+   "framesWithoutStep": 749,
+   "spots": [
+    {
+     "frame": 1298,
+     "z": 120,
+     "sp": 6.3,
+     "prev": 9.1,
+     "steps": 0
+    }
+   ]
+  },
+  {
+   "level": "storm",
+   "boat": "hover",
+   "hz": 30,
+   "jitter": 0.2,
+   "frames": 1499,
+   "speedJerks": 10,
+   "worstSpeedChange": 0.671,
+   "screenShakes": 0,
+   "headingJumps": 0,
+   "maxStepsPerFrame": 3,
+   "framesWithoutStep": 0,
+   "spots": [
+    {
+     "frame": 323,
+     "z": 120,
+     "sp": 6.3,
+     "prev": 11.4,
+     "steps": 1
+    },
+    {
+     "frame": 448,
+     "z": 159,
+     "sp": 1.6,
+     "prev": 3.3,
+     "steps": 2
+    },
+    {
+     "frame": 511,
+     "z": 172,
+     "sp": 4.2,
+     "prev": 7,
+     "steps": 2
+    },
+    {
+     "frame": 584,
+     "z": 185,
+     "sp": 4.2,
+     "prev": 5.7,
+     "steps": 2
+    },
+    {
+     "frame": 630,
+     "z": 193,
+     "sp": 8,
+     "prev": 5,
+     "steps": 2
+    },
+    {
+     "frame": 707,
+     "z": 203,
+     "sp": 1.7,
+     "prev": 5.2,
+     "steps": 2
+    },
+    {
+     "frame": 860,
+     "z": 244,
+     "sp": 7.3,
+     "prev": 11,
+     "steps": 2
+    },
+    {
+     "frame": 1307,
+     "z": 415,
+     "sp": 4.2,
+     "prev": 6.7,
+     "steps": 2
+    },
+    {
+     "frame": 1436,
+     "z": 431,
+     "sp": 2.7,
+     "prev": 6,
+     "steps": 2
+    },
+    {
+     "frame": 1437,
+     "z": 431,
+     "sp": 4.5,
+     "prev": 2.7,
+     "steps": 2
+    }
+   ]
+  }
+ ],
+ "errors": []
+}

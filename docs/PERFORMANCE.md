@@ -28,7 +28,7 @@ Le niveau Ville affichait environ 430 appels au départ en profil élevé (566 p
 | Partage de matériaux | Un matériau à couleurs par sommet par famille d'objets, au lieu d'un par couleur | Permet la fusion |
 | Élimination hors champ | Obstacles fusionnés par tronçons de 160 unités : un tronçon hors du champ de la caméra n'est pas dessiné | Garde le bénéfice du tri malgré la fusion |
 | Élimination par la distance | Naufragés et mécaniques masqués au-delà de la limite du brouillard | Moins d'appels en parcours |
-| Ombres | Carte d'ombres recalculée une image sur deux (profil élevé) | Moitié moins de passes d'ombre |
+| Ombres | Carte d'ombres recalculée une image sur deux (profil élevé) | **Retiré en v0.10.1** : l'ombre du bateau tremblait. Les ombres sont recalculées à chaque image, le soleil avance par texels entiers |
 | Stabilité de la résolution dynamique | Hystérésis conservée ; compteur de changements affiché dans le panneau de diagnostic | Mesurable sur appareil |
 | Instanciation | Déjà en place pour la végétation depuis la v0.2 | Inchangé |
 
