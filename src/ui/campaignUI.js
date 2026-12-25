@@ -11,9 +11,9 @@ export function createCampaignUI({ save, play }) {
   const stars = n => '★'.repeat(n) + '☆'.repeat(3 - n);
   function refresh() { const c = camp(), n = totalStars(c), next = CAMPAIGN.find(ch => !chapterOpen(c, ch)); sub.textContent = `${CAMPAIGN.length} chapitres, ${CAMPAIGN.length * 3} missions à travers tous les niveaux et modes`; best.textContent = `${n} / ${MAX_STARS} étoiles` + (next ? ` — prochain chapitre à ${next.need}` : ''); }
   function render() {
-    const c = camp(), n = totalStars(c); panel.textContent = ''; const box = el('div', 'max-width:760px;margin:0 auto');
+    const c = camp(), n = totalStars(c); panel.textContent = ''; const box = el('div', 'max-width:760px;margin:0 auto'); box.id = 'campBox';
     const head = el('div', 'display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px'); const close = el('button', 'padding:9px 14px;border-radius:9px;border:1px solid #3a4a55;background:transparent;color:inherit;font:inherit', 'Retour'); close.id = 'closeCampaign'; close.onclick = () => { panel.hidden = true; refresh(); };
-    head.append(el('h2', 'margin:0', 'Campagne'), close); box.append(head, el('p', 'margin:0 0 12px;color:#9fb0bb', `${n} étoile${n > 1 ? 's' : ''} sur ${MAX_STARS}. Chaque étoile rapporte ${STAR_COINS} pièces une seule fois, chaque chapitre terminé ${CHAPTER_COINS}. Rien n'est limité dans le temps.`));
+    head.append(el('h2', 'margin:0', 'Campagne'), close); const top = el('div'); top.className = 'campHead'; box.append(top); top.append(head, el('p', 'margin:0 0 12px;color:#9fb0bb', `${n} étoile${n > 1 ? 's' : ''} sur ${MAX_STARS}. Chaque étoile rapporte ${STAR_COINS} pièces une seule fois, chaque chapitre terminé ${CHAPTER_COINS}. Rien n'est limité dans le temps.`));
     for (const ch of CAMPAIGN) {
       const open = chapterOpen(c, ch), sec = el('div', `border:1px solid #2a3943;border-radius:14px;padding:10px 12px;margin-bottom:10px;${open ? '' : 'opacity:.55'}`); sec.dataset.chapter = ch.id; sec.dataset.open = open ? '1' : '0';
       sec.append(el('div', 'font-weight:700;font-size:16px;margin-bottom:4px', `${ch.title}${c.chapters.includes(ch.id) ? ' — terminé' : ''}${open ? '' : ` — ${ch.need} étoiles requises (il en manque ${ch.need - n})`}`));

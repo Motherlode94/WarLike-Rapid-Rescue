@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>WarLike — Rapid Rescue</title>
-<meta name="claude:search" content="WarLike Rapid Rescue, version 0.9 d'un jeu de sauvetage nautique en 3D. Le joueur pilote un bateau de secours dans un canyon, récupère des naufragés à bord ou sur des bouées remorquées, évite rochers, troncs et îlots, et les débarque dans les zones sûres. Jeu d'arcade casual en vue à la troisième personne, jouable au clavier, au tactile ou à la manette. Trois niveaux, six bateaux à débloquer et améliorer dans un garage, pièces et grades, médailles, parcours du jour, missions, sept modes de jeu, replays, fantômes et codes de parcours à partager.">
+<meta name="claude:search" content="WarLike Rapid Rescue, version 0.13 d'un jeu de sauvetage nautique en 3D. Le joueur pilote un bateau de secours dans un canyon, récupère des naufragés à bord ou sur des bouées remorquées, évite rochers, troncs et îlots, et les débarque dans les zones sûres. Jeu d'arcade casual en vue à la troisième personne, jouable au clavier, au tactile ou à la manette. Trois niveaux, six bateaux à débloquer et améliorer dans un garage, pièces et grades, médailles, parcours du jour, missions, sept modes de jeu, replays, fantômes et codes de parcours à partager.">
 <meta name="theme-color" content="#0d1b24">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -160,6 +160,15 @@ button{font:inherit;color:inherit;cursor:pointer}
 .lvl.rnd .lvlNum{background:transparent;color:var(--text);border:2px solid var(--line);line-height:23px}
 .lvlBest{font-size:12px;color:var(--accent);font-variant-numeric:tabular-nums}
 @media (max-width:420px){.levels{grid-template-columns:1fr}.lvl{min-height:0}}
+/* Grand écran : le menu s'élargit et passe sur trois colonnes au lieu de défiler dans une colonne étroite. */
+@media (min-width:900px){#menu .card{max-width:min(1040px,100%)}#menu .levels{grid-template-columns:repeat(3,1fr)}#menu .lvl.wide{grid-column:auto}#menu #openCampaign{grid-column:1/-1}#menu .lvl.season{grid-column:1/-1}
+  #journal .card,#custom .card,#settings .card{max-width:min(760px,100%)}}
+@media (min-width:900px) and (max-height:900px){#menu .card{padding:12px 20px}#menu .card h1{font-size:26px;margin:0}#menu .levels{grid-template-columns:repeat(4,1fr);gap:7px;margin-top:8px}#menu .lvl{min-height:0;padding-top:8px;padding-bottom:8px}#menu .lvl small{font-size:12px}#menu .lvlCat{margin-top:2px}#menu .keys{display:none}#menu .card p{margin:4px 0}}
+@media (min-width:1000px){#campBox{max-width:1180px !important;display:grid;grid-template-columns:1fr 1fr;gap:0 14px;align-items:start}#campBox>.campHead{grid-column:1/-1}}
+@media (min-width:1400px){#campBox{max-width:1500px !important;grid-template-columns:1fr 1fr 1fr !important}}
+/* Barres de défilement discrètes, assorties au jeu, là où il en reste. */
+*{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.28) transparent}
+::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:rgba(255,255,255,.26);border-radius:8px}::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.42)}::-webkit-scrollbar-button{display:none}
 #best,#storageWarn{font-size:13px}#storageWarn{color:var(--accent)}
 .set{text-align:left;margin-top:12px}
 .set .lbl{margin:10px 0 4px}
@@ -178,7 +187,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   <div class="card">
     <div class="brand">WarLike Gaming</div>
     <h1>Rapid Rescue</h1>
-    <div class="ver">Version 0.9 — choisissez un niveau</div>
+    <div class="ver">Version 0.13 — choisissez un niveau</div>
     <div class="walletBar"><span class="coin"></span><b id="mCoins">0</b><span class="sep"></span><b id="mGrade">Mousse</b><div class="xpbar"><div id="mXp"></div></div></div>
     <p>Récupérez les naufragés, déposez-les au poste de secours ou à l'arrivée. Trois places à bord, les suivants sont remorqués sur des bouées.</p>
     <button class="go alt" id="resumeRun" hidden></button>
