@@ -24,11 +24,14 @@ export function courseLabel(c) {
 const replayLine = r => `${r.result.failed ? 'échec, ' + r.result.saved + ' sauvés' : r.result.sunk ? 'coulé' : r.result.saved + ' sauvés, ' + r.result.score + ' pts'} · ${mmss(r.result.time)} · ${BOATS[r.boat].name} · ${r.date.slice(8, 10)}/${r.date.slice(5, 7)}`;
 
 // Onglet « Replays » de l'écran Missions.
+let pick = null;                                         // premier replay choisi pour une comparaison
 export function renderReplays(body, api) {
   const st = api.store(), row = (title, r) => {
     const box = el('div', 'task'), top = el('div', 'taskTop'); top.append(el('span', null, title), el('b', null, r.result.sunk ? '—' : '★'.repeat(r.result.stars) + '☆'.repeat(3 - r.result.stars)));
     const btns = el('div', 'rowBtns'), watch = el('button', 'buy', 'Regarder'), exp = el('button', 'buy alt', 'Exporter');
     watch.onclick = () => api.watch(r); exp.onclick = () => api.exportReplay(r); btns.append(watch, exp);
+    const cmp = el('button', 'buy alt', pick === r ? 'Choisi — annuler' : pick ? 'Comparer avec le choisi' : 'Comparer'); cmp.dataset.cmp = '1';
+    cmp.onclick = () => { if (pick === r) pick = null; else if (!pick) pick = r; else { const a = pick; pick = null; api.compare(a, r); } api.refresh(); }; btns.append(cmp);
     box.append(top, el('small', null, `${courseLabel(r.course)} — ${replayLine(r)}`), btns); body.appendChild(box);
   };
   body.append(el('div', 'lbl', 'Dernière partie'));

@@ -1,6 +1,6 @@
 // Service worker : met le jeu en cache pour l'installation PWA et le jeu hors ligne.
 // La liste ASSETS est vérifiée par tests/sim.test.mjs ; changer CACHE à chaque version.
-const CACHE = 'rapid-rescue-0.11.0';
+const CACHE = 'rapid-rescue-0.12.0';
 const ASSETS = [
   './',
   'index.html',
@@ -34,6 +34,7 @@ const ASSETS = [
   'src/rendering/sky.js',
   'src/rendering/stage.js',
   'src/replay/code.js',
+  'src/replay/compare.js',
   'src/replay/ghostView.js',
   'src/replay/record.js',
   'src/replay/reference.js',
@@ -52,6 +53,7 @@ const ASSETS = [
   'src/ui/journal.js',
   'src/ui/menus.js',
   'src/ui/replayUI.js',
+  'src/ui/resultCard.js',
   'src/water/fx.js',
   'src/water/water.js',
   'src/world/canyonView.js',

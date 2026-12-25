@@ -3,7 +3,7 @@
 Jeu de sauvetage nautique en 3D, autonome et Web-first : pilotez un bateau de secours dans un canyon, récupérez les naufragés (trois à bord, les suivants remorqués sur des bouées), évitez rochers, troncs et îlots, puis débarquez tout le monde dans les zones sûres.
 
 - **Jouer** : https://warlike-rapid-rescue.pages.dev/
-- **Version** : 0.11.0 — campagne, cinq niveaux principaux, un niveau saisonnier (règles de simulation n° 1, format de replay n° 2)
+- **Version** : 0.12.0 — campagne, replays enrichis, cinq niveaux principaux, un niveau saisonnier (règles de simulation n° 1, format de replay n° 2)
 - **Plateformes** : Android, PC et tablette, à priorité égale (navigateur avec WebGL 2).
 - Indépendant de WarLike Engine. Aucun service payant, aucune étape de build.
 
@@ -22,6 +22,11 @@ Jeu de sauvetage nautique en 3D, autonome et Web-first : pilotez un bateau de se
 - Le poste de secours à mi-parcours débarque tout le monde et répare la coque une fois (+30 %).
 - Étoiles : 1 à partir de 9 sauvés, 2 à partir de 11, 3 pour les 14.
 - « Parcours aléatoire » génère un canyon différent à chaque partie (expérimental).
+
+## Replays enrichis (v0.12)
+
+- **Carte de résultat en image** : sur l'écran de fin, « Carte de résultat (image) » produit une image de 1200 × 630 pixels avec le titre, le parcours, le score, les étoiles, les personnes sauvées, le temps, la coque, le bateau et le code du parcours. Sur téléphone, elle passe par la feuille de partage du système quand le navigateur accepte les fichiers ; sinon elle est téléchargée. La carte porte la mention « Résultat local, à confirmer par le replay » : rien n'y est présenté comme vérifié par un serveur.
+- **Comparaison de deux replays** : dans Missions, onglet Replays, « Comparer » sur un replay puis sur un second. Les deux parties sont rejouées et mises côte à côte (score, étoiles, personnes sauvées, durée, coque, collisions, personnes perdues). Si elles portent sur le même parcours, un graphique montre l'écart de temps au fil du parcours. Les valeurs affichées sont celles du rejeu, pas celles déclarées dans le fichier ; si un des deux rejeux ne confirme pas son résultat, aucun vainqueur n'est désigné.
 
 ## Campagne (v0.11)
 
@@ -236,7 +241,7 @@ npm run serve        # python3 -m http.server 8080, puis http://localhost:8080
 ## Tests
 
 ```
-npm test                                   # simulation : 40 tests, sans dépendance (environ sept minutes)
+npm test                                   # simulation : 41 tests, sans dépendance (environ sept minutes)
 python3 tests/browser-smoke.py             # navigateur : nécessite Playwright (Python) et Chrome
 python3 tests/browser-modes.py             # navigateur, v0.7 : modes, contexte WebGL, diagnostic
 python3 tools/perf-matrix.py sortie.json   # relevé graphique, trois niveaux × trois profils
@@ -291,6 +296,8 @@ L'état exact de chaque vérification, émulée ou physique, est dans [docs/CERT
 - **Équilibrage des deux niveaux** : réglé au pilote automatique seulement (7 à 12 personnes sauvées selon le bateau).
 - **Durée des tests** : `npm test` prend environ six minutes depuis que chaque niveau est joué par les six bateaux.
 
+- **Comparaison de replays** : le graphique d'écart n'a été vérifié que par le calcul (test de simulation) ; le test navigateur a comparé deux parcours différents, cas où il n'est pas tracé.
+- **Carte de résultat** : le partage par la feuille système n'a pas été essayé sur un téléphone réel ; seul le téléchargement est testé.
 - **Campagne** : difficulté et seuils d'étoiles réglés au pilote automatique seulement. Les deux Sauvetages intégraux (chapitres 3 et 5) n'ont été réussis ni par le pilote ni par un joueur ; les chapitres se débloquent sans eux.
 - **Fjord de Noël** : réglé au pilote automatique seulement, qui le trouve plutôt facile (un choc en moyenne, quatre cadeaux sur six). Difficulté à ajuster après essais par des joueurs.
 

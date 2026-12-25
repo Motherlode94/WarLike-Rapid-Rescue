@@ -177,7 +177,20 @@ async def main():
         cr = await page.evaluate("({ last: __rr.lastCampaign, saved: __rr.save.campaign.stars.c1m1 || 0, coins: __rr.save.profile.coins, level: __rr.sim.level.id, seed: __rr.sim.seed, card: document.querySelector('#openCampaign .lvlBest').textContent, end: document.getElementById('end').textContent.includes('Campagne') })"); print('mission c1m1 :', {k: cr[k] for k in ('saved', 'level', 'seed', 'card', 'end')}, 'étoiles', cr['last']['stars'], 'pièces +', cr['coins'] - coins0)
         assert cr['level'] == 'canyon' and cr['seed'] == 71001 and cr['last']['id'] == 'c1m1' and cr['saved'] == cr['last']['stars'] and cr['end'], 'résultat de campagne inattendu'
         if cr['saved']: assert cr['coins'] - coins0 >= cr['saved'] * 40 and cr['card'].startswith(str(cr['saved'])), 'étoiles non payées ou carte non mise à jour'
-        await page.evaluate("__rr.override = null; __rr.timeScale = 1; __rr.maxSteps = undefined; __rr.quit()")
+        # v0.12 — carte de résultat en image, puis comparaison de deux replays depuis la liste
+        import base64
+        card = await page.evaluate("({ btn: !!document.getElementById('shareCard'), url: __rr.cardDataUrl(), d: __rr.lastResult })"); assert card['btn'] and card['url'].startswith('data:image/png;base64,'), 'carte de résultat absente'
+        png = base64.b64decode(card['url'].split(',')[1]); open(f'{OUT}/carte-resultat.png', 'wb').write(png); print('carte de résultat :', len(png), 'octets', {k: card['d'][k] for k in ('title', 'score', 'stars', 'code', 'boat')})
+        assert len(png) > 20000 and card['d']['code'].startswith('RR-') and card['d']['score'] > 0, 'carte de résultat incomplète'
+        async with page.expect_download() as dl: await page.click('#shareCard')
+        name = (await dl.value).suggested_filename; print('fichier proposé :', name); assert name.endswith('.png'), 'la carte ne se télécharge pas'
+        await page.evaluate("__rr.override = null; __rr.timeScale = 1; __rr.maxSteps = undefined; __rr.quit()"); await page.wait_for_timeout(300)
+        await page.click('#openJournal'); await page.wait_for_timeout(300); await page.click('#journal [data-tab=replays]'); await page.wait_for_timeout(200)
+        nb = await page.evaluate("document.querySelectorAll('#journal [data-cmp]').length"); assert nb >= 2, f'{nb} replays comparables'
+        await page.click('#journal [data-cmp] >> nth=0'); await page.wait_for_timeout(200); await page.click('#journal [data-cmp] >> nth=-1'); await page.wait_for_timeout(1500)      # le premier et le dernier de la liste : deux replays distincts
+        cm = await page.evaluate("({ open: !!document.getElementById('compare'), rows: document.querySelectorAll('#compare tr').length, text: document.getElementById('compare').textContent.slice(0, 400), chart: !!document.getElementById('gapChart') })"); print('comparaison :', cm['rows'], 'lignes, graphique', cm['chart'])
+        assert cm['open'] and cm['rows'] == 9 and ('Même parcours' in cm['text'] or 'Parcours différents' in cm['text']), 'comparaison inattendue'
+        await page.screenshot(path=f'{OUT}/comparaison.jpg', type='jpeg', quality=85); await page.click('#closeCompare'); await page.evaluate("__rr.quit()")
 
         # Mobile émulé (ce n'est pas un téléphone réel) : écran des modes en portrait et en paysage
         for name, vp in (('portrait', {'width': 412, 'height': 915}), ('paysage', {'width': 915, 'height': 412})):

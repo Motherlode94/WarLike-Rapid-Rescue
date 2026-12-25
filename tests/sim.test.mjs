@@ -742,3 +742,19 @@ test('campagne (v0.11) : missions, déblocage, étoiles payées une fois, sauveg
   }
   console.log(`  total au pilote automatique : ${total} / ${C.MAX_STARS}`); assert.ok(total >= 12, 'le deuxième chapitre doit être atteignable');
 });
+
+test('comparaison de replays (v0.12) : mêmes parcours, écart au fil du parcours, verdict réservé aux rejeux confirmés', async () => {
+  const { compareReplays } = await import('../src/replay/compare.js');
+  const course = { mode: 'canyon', level: 'canyon', seed: 94, rules: { ...DEFAULT_RULES }, boat: null };
+  const a = recordBotRun(course, 'zodiac').replay, b = recordBotRun(course, 'rapide').replay, other = recordBotRun({ ...course, mode: 'city', level: 'city', seed: 2101 }, 'zodiac').replay;
+  const same = compareReplays(a, a); assert.ok(same.ok && same.sameCourse && same.bothVerified); assert.equal(same.winner, 'égalité'); assert.ok(same.gaps.length > 20 && same.gaps.every(g => g.gap === 0), 'un replay comparé à lui-même n\'a aucun écart');
+  const c = compareReplays(a, b); assert.ok(c.ok && c.sameCourse && c.bothVerified); assert.equal(c.a.score, a.result.score); assert.equal(c.b.score, b.result.score);
+  assert.equal(c.winner, a.result.score === b.result.score ? 'égalité' : a.result.score > b.result.score ? 'A' : 'B');
+  assert.ok(c.gaps.some(g => g.gap !== null && g.gap !== 0), 'deux bateaux différents ne passent pas aux mêmes instants'); assert.ok(c.gaps.every((g, i) => i === 0 || g.z > c.gaps[i - 1].z));
+  const rev = compareReplays(b, a); assert.deepEqual(rev.gaps.map(g => (g.gap === null ? null : g.gap === 0 ? 0 : -g.gap)), c.gaps.map(g => g.gap), 'l\'écart s\'inverse quand on échange les replays'); assert.equal(c.finalGap + rev.finalGap, 0);
+  assert.ok(Math.abs(c.biggestGap.gap) >= Math.abs(c.finalGap));
+  const d = compareReplays(a, other); assert.ok(d.ok && !d.sameCourse); assert.equal(d.gaps.length, 0, 'pas d\'écart entre deux parcours différents');
+  // un replay trafiqué : la comparaison reste lisible mais ne désigne pas de vainqueur
+  const forged = JSON.parse(JSON.stringify(b)); forged.result.score += 5000; const f = compareReplays(a, forged); assert.ok(f.ok && !f.bothVerified && !f.b.verified); assert.equal(f.winner, null); assert.equal(f.b.score, b.result.score, 'le score affiché est celui du rejeu, pas celui déclaré');
+  assert.equal(compareReplays(a, { v: 99 }).ok, false);
+});

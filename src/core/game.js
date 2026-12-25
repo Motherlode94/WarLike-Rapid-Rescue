@@ -27,6 +27,8 @@ import { MODES } from '../missions/modes.js';
 import { createCert } from '../ui/cert.js';
 import { missionForCourse, awardCampaign } from '../missions/campaign.js';
 import { createCampaignUI } from '../ui/campaignUI.js';
+import { BOATS } from '../boat/boats.js';
+import { exportResultCard, drawResultCard, openCompare } from '../ui/resultCard.js';
 import { computeRewards } from '../progress/economy.js';
 import { createGarage, renderWallet } from '../ui/garage.js';
 import { createJournal, renderSecondary } from '../ui/journal.js';
@@ -210,7 +212,7 @@ export function startGame() {
   $('eReplay').addEventListener('click', () => { if (lastReplay) watchReplay(lastReplay); });
   $('eCopy').addEventListener('click', async () => hud.toast((await copyText($('eCode').textContent)) ? 'Code copié' : 'Copie impossible ici : sélectionnez le code à la main'));
 
-  const journal = createJournal(save, { replays: body => renderReplays(body, { store: () => replays, watch: watchReplay, exportReplay, importText: importReplay, refresh: () => journal.render() }) });
+  const journal = createJournal(save, { replays: body => renderReplays(body, { store: () => replays, watch: watchReplay, exportReplay, importText: importReplay, compare: (a, b) => openCompare(a, b), refresh: () => journal.render() }) });
   $('openJournal').addEventListener('click', () => { journal.open('missions'); menus.show('journal'); });
   $('closeJournal').addEventListener('click', () => menus.show('menu'));
   const courseUI = createCourseUI({ play, toast: t2 => hud.toast(t2), save: () => save, selectBoat: id => { selectBoat(save, id); persist(); } });
@@ -218,7 +220,8 @@ export function startGame() {
   const cert = createCert({ stage, perf, runHeader: () => (recorder && recorder.steps && sim ? runHeader() : null) });
   { const cb = document.createElement('button'); cb.className = 'go alt'; cb.id = 'openCert'; cb.textContent = 'Certifier cet appareil'; cb.addEventListener('click', () => cert.open()); const anchor = $('closeSettings'); anchor.parentElement.insertBefore(cb, anchor); }
   if (query.has('cert')) cert.open();
-  const campaignUI = createCampaignUI({ save: () => save, play }); let lastCampaign = null;
+  const campaignUI = createCampaignUI({ save: () => save, play }); let lastCampaign = null, lastResult = null;
+  { const sb = document.createElement('button'); sb.className = 'go alt'; sb.id = 'shareCard'; sb.textContent = 'Carte de résultat (image)'; sb.addEventListener('click', async () => { if (lastResult) hud.toast('Carte de résultat : ' + await exportResultCard(lastResult)); }); $('next').parentElement.appendChild(sb); }
   $('openCourse').addEventListener('click', () => { courseUI.open(); menus.show('custom'); });
   $('closeCourse').addEventListener('click', () => menus.show('menu'));
 
@@ -241,6 +244,7 @@ export function startGame() {
     const label = (cm ? `Campagne — ${cm.title} : ${'★'.repeat(ca.stars)}${'☆'.repeat(3 - ca.stars)}` : mode === 'random' ? `Parcours n° ${sim.seed}` : daily ? `Parcours du jour : ${sim.level.name}` : mode === 'custom' ? courseLabel({ ...course, rules: { ...course.rules, mode: sim.mode } }) : `${sim.level.num} · ${sim.level.name}`) + (r.bonus ? ` — bonus ${r.bonus}` : '');
     const tail = record && r.score > 0 ? ' — nouveau record !' : own2 && save.best[key] ? ' — record : ' + save.best[key] : best && !r.sunk ? ' — meilleur replay enregistré' : '';
     $('eCode').textContent = encodeCourse({ ...course, rules: { ...course.rules, mode: sim.mode } });
+    lastResult = { title: r.sunk && sim.mode !== 'endless' ? 'Bateau coulé' : r.failed ? (r.reason || 'Mission échouée') : sim.mode === 'free' ? 'Exploration terminée' : sim.mode === 'endless' ? `Secteur ${r.sector + 1} atteint` : r.success ? (r.stars === 3 ? 'Sauvetage parfait' : 'Mission réussie') : 'Objectif non atteint', label, score: r.score, stars: ca ? ca.stars : r.stars, saved: r.saved, total: sim.mode === 'endless' ? 0 : r.total, time: sim.time, hull: r.hull, boat: BOATS[sim.spec.id].name, code: $('eCode').textContent, version: VERSION, date: new Date().toLocaleDateString('fr-FR') };
     setTimeout(() => { if (state === 'end') menus.showEnd(r, label + tail, rw, up, save); }, r.sunk ? 1400 : 300);
   }
 
@@ -303,7 +307,7 @@ export function startGame() {
   addEventListener('keydown', e => { if (e.code === 'F3') { e.preventDefault(); perf.toggle(); } });
 
   // Les tests peuvent remplacer l'entrée du joueur (override), accélérer le temps (timeScale, maxSteps) et piloter les écrans.
-  const hook = window.__rr = { cert, campaignUI, get lastCampaign() { return lastCampaign; }, VERSION, SIM_VERSION, stage, save, replays, perf, override: null, timeScale: 1, maxSteps: undefined, clock,
+  const hook = window.__rr = { cert, openCompare, get lastResult() { return lastResult; }, cardDataUrl: () => (lastResult ? drawResultCard(document.createElement('canvas'), lastResult).toDataURL('image/png') : null), campaignUI, get lastCampaign() { return lastCampaign; }, VERSION, SIM_VERSION, stage, save, replays, perf, override: null, timeScale: 1, maxSteps: undefined, clock,
     get save() { return save; }, get sim() { return sim; }, get boatView() { return boatView; }, get state() { return state; }, get course() { return course; }, get rp() { return rp; }, get ghost() { return !!ghostPath; }, get lastReplay() { return lastReplay; }, get pending() { return pending; },
     play, quit, pause, resume, openGarage, closeGarage, garage, journal, watchReplay, closeReplay, importReplay, resumeRun, saveRun, seek: s => seek(s) };
 

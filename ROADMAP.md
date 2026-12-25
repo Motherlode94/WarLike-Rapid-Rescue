@@ -115,6 +115,13 @@ Reste à faire sur ces lots : équilibrage par des joueurs, mécaniques nouvelle
 | Compatibilité | Simulation inchangée, sauvegarde v0.10 migrée, missions jouables par code | Fait, testé |
 | Correctif | La carte de campagne ne déclenche plus le lancement d'un niveau inexistant | Corrigé avant publication |
 
+## v0.12 — replays enrichis (publié)
+
+| Lot | Contenu | État |
+| --- | --- | --- |
+| RR.20 Carte de résultat | Image exportable ou partageable depuis l'écran de fin, sans mention de vérification serveur | Fait. Partage système non essayé sur téléphone réel |
+| RR.20 Comparaison | Deux replays rejoués côte à côte, écart au fil du parcours, verdict réservé aux rejeux confirmés | Fait. Graphique vérifié par le calcul seulement |
+
 ## Calendrier événementiel (vision à long terme, rien de commencé)
 
 Chaque événement devient un niveau ou un ensemble de défis rangé dans « Événements saisonniers », disponible toute l'année une fois sorti. Aucun n'est lancé tant que le propriétaire ne l'a pas demandé.
