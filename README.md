@@ -93,7 +93,7 @@ Deux niveaux principaux s'ajoutent, jouables dans les sept modes et avec les six
 - **Conteneurs flottants** à la dérive et épaves de conteneurs.
 - Sept **grues** : un conteneur descend pendant l'avertissement puis tombe ; rester dans le cercle coûte environ 16 % de coque, selon le bateau. Mesures graphiques des deux niveaux : [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
 - **Quais et passages étroits** : trois rangées de piles, deux écluses.
-- Deux dockers réfugiés **sur les ouvrages** (il faut s'arrêter à côté), un grutier coincé, trois naufragés regroupés autour d'une épave.
+- Deux dockers réfugiés **sur les ouvrages** (il suffit de ralentir dans le cercle jaune), un grutier coincé, trois naufragés regroupés autour d'une épave.
 
 **5 · Naufrage en haute mer** — couchant, houle et vagues géantes.
 
@@ -123,7 +123,7 @@ En Intervention d'urgence, il n'y a pas de sauvetage en deux étapes : les perso
 Un quatrième niveau, **Fjord de Noël**, jouable dans les sept modes et avec les six bateaux : berges enneigées et sapins, neige qui tombe, crépuscule d'hiver.
 
 - Six **cadeaux** tombés à l'eau à récupérer (100 points et 15 pièces chacun ; rien en exploration libre).
-- Des **glaçons à la dérive** qui descendent le courant, deux naufragés réfugiés sur des **icebergs** (il faut s'arrêter à côté), deux autres emportés sur un glaçon.
+- Des **glaçons à la dérive** qui descendent le courant, deux naufragés réfugiés sur des **icebergs** (il suffit de ralentir dans le cercle jaune), deux autres emportés sur un glaçon.
 - Six portes de slalom en **sucre d'orge**, deux bancs de blizzard, une rafale, un tremplin de glace, deux tourbillons, deux chiens à sauver.
 - Un naufragé sur deux porte un bonnet de Noël.
 - Trois objectifs secondaires et les cinq médailles habituelles du niveau.
@@ -226,7 +226,7 @@ Le menu d'accueil sert de sélecteur : chaque carte affiche les étoiles et le r
 **Ville inondée**
 
 1. **Piles de pont** : trois passages entre les piliers, sous le tablier.
-2. **Naufragés sur les toits** : il faut s'arrêter à côté de la maison le temps que la jauge se remplisse.
+2. **Naufragés sur les toits** : il suffit de ralentir dans le cercle jaune le temps que la jauge se remplisse (règles n° 2, v0.13).
 3. **Écluses** : la porte s'ouvre et se ferme en cycle, un feu passe à l'orange avant la fermeture.
 4. **Tourbillons** : ils aspirent le bateau et le font tourner.
 5. **Conduites éclatées** : un jet intermittent pousse le bateau vers la berge opposée.

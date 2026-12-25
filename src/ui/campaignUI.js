@@ -7,7 +7,7 @@ export function createCampaignUI({ save, play }) {
   const card = el('button'); card.className = 'lvl wide'; card.id = 'openCampaign';
   const num = el('span', 'background:#f5b301;color:#1b1300', '★'); num.className = 'lvlNum'; const title = el('b', null, 'Campagne'), sub = el('small'), best = el('span'); best.className = 'lvlBest'; card.append(num, title, sub, best);
   const levels = document.getElementById('levels'); levels.insertBefore(card, levels.firstChild);
-  const panel = el('div', 'position:fixed;inset:0;z-index:55;background:rgba(8,16,22,.97);color:#eef3f6;overflow:auto;padding:16px;font:14px/1.4 system-ui,sans-serif'); panel.id = 'campaign'; panel.hidden = true; document.body.appendChild(panel);
+  const panel = el('div', 'position:fixed;inset:0;z-index:55;background:#081016;color:#eef3f6;overflow:auto;padding:16px;font:14px/1.4 system-ui,sans-serif'); panel.id = 'campaign'; panel.hidden = true; document.body.appendChild(panel);
   const stars = n => '★'.repeat(n) + '☆'.repeat(3 - n);
   function refresh() { const c = camp(), n = totalStars(c), next = CAMPAIGN.find(ch => !chapterOpen(c, ch)); sub.textContent = `${CAMPAIGN.length} chapitres, ${CAMPAIGN.length * 3} missions à travers tous les niveaux et modes`; best.textContent = `${n} / ${MAX_STARS} étoiles` + (next ? ` — prochain chapitre à ${next.need}` : ''); }
   function render() {

@@ -122,7 +122,7 @@ export function startGame() {
     clearRun(); pending = null; recorder = new Recorder(); resetClock(clock);
     mount(newSim(course)); pickGhost(); state = 'play';
     menus.hide(); hud.show(true); input.setMode(save.settings.controls); input.show(true);
-    hud.toast(course.mode === 'city' ? 'Arrêtez-vous près des toits pour embarquer les habitants' : course.mode === 'storm' ? 'Prenez les vagues de face et visez les tremplins' : course.mode === 'port' ? 'Méfiez-vous des cargos et des grues ; les bouées jaunes libèrent les personnes coincées' : course.mode === 'wreck' ? 'Cherchez les passagers dans la brume et remorquez les canots' : course.mode === 'noel' ? 'Ramassez les cadeaux et méfiez-vous des glaçons à la dérive'
+    hud.toast(course.mode === 'city' ? 'Ralentissez dans le cercle jaune près des toits pour embarquer les habitants' : course.mode === 'storm' ? 'Prenez les vagues de face et visez les tremplins' : course.mode === 'port' ? 'Méfiez-vous des cargos et des grues ; les bouées jaunes libèrent les personnes coincées' : course.mode === 'wreck' ? 'Cherchez les passagers dans la brume et remorquez les canots' : course.mode === 'noel' ? 'Ramassez les cadeaux et méfiez-vous des glaçons à la dérive'
       : missionForCourse(course) ? `${missionForCourse(course).title} — ${missionForCourse(course).brief}` : sim.mode !== 'arcade' ? `${MODES[sim.mode].name} : ${MODES[sim.mode].goal}` : course.mode === 'custom' ? `Parcours personnalisé : ${courseLabel(course)}` : `Sauvez au moins ${OBJECTIVE} naufragés et rejoignez l'arrivée`);
   }
   function pause() { if (state !== 'play') return; state = 'pause'; input.show(false); saveRun(); renderSecondary(save, sim.level.id, course.mode); $('endFree').hidden = sim.mode !== 'free'; menus.show('pause'); }

@@ -50,7 +50,7 @@ export function drawGapChart(canvas, cmp) {
 }
 export function openCompare(ra, rb) {
   const cmp = compareReplays(ra, rb); let panel = document.getElementById('compare'); if (panel) panel.remove();
-  panel = el('div', 'position:fixed;inset:0;z-index:58;background:rgba(8,16,22,.97);color:#eef3f6;overflow:auto;padding:16px;font:14px/1.4 system-ui,sans-serif'); panel.id = 'compare';
+  panel = el('div', 'position:fixed;inset:0;z-index:58;background:#081016;color:#eef3f6;overflow:auto;padding:16px;font:14px/1.4 system-ui,sans-serif'); panel.id = 'compare';
   const box = el('div', 'max-width:760px;margin:0 auto'), close = el('button', 'float:right;padding:9px 14px;border-radius:9px;border:1px solid #3a4a55;background:transparent;color:inherit;font:inherit', 'Fermer'); close.id = 'closeCompare'; close.onclick = () => panel.remove();
   box.append(close, el('h2', 'margin:0 0 8px', 'Comparaison de deux replays'));
   if (!cmp.ok) box.append(el('p', 'color:#ff9d8a', cmp.reason));
