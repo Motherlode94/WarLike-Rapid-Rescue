@@ -153,6 +153,20 @@ async def main():
         await page.click('#openCourse'); await page.wait_for_timeout(300); assert await page.evaluate("document.querySelectorAll('#ccLevel button').length") == 6
         await page.click('#ccLevel button:nth-child(6)'); assert (await page.input_value('#ccCode')).startswith('R3-'); await page.evaluate("__rr.quit()")
 
+        # v0.10 — assistant de certification : ouverture depuis les paramètres, saisie, constats automatiques, rapport
+        await page.click('#openSettings'); await page.wait_for_timeout(200); await page.click('#openCert'); await page.wait_for_timeout(300)
+        n = await page.evaluate("document.querySelectorAll('#cert [data-step]').length"); assert n == 11, f'{n} essais affichés'
+        await page.click('#cert [data-step=levels] button:nth-of-type(1)'); await page.fill('#cert [data-step=levels] input', 'essai automatisé')
+        await page.dispatch_event('#cert [data-step=levels] input', 'change')
+        rep = await page.evaluate("(() => { const r = __rr.cert.report(); return { kind: r.kind, game: r.game, first: r.steps[0], complete: r.complete, device: Object.keys(r.device).length, measures: !!r.measures, pad: r.steps.find(s => s.id === 'pad') }; })()"); print('certification :', rep)
+        assert rep['first']['result'] == 'réussi' and rep['first']['note'] == 'essai automatisé' and not rep['complete'] and rep['device'] >= 10 and rep['measures'] and rep['pad']['result'] == 'non testé', 'rapport de certification incorrect'
+        await page.screenshot(path=f'{OUT}/certification.jpg', type='jpeg', quality=85); await page.click('#certClose'); await page.evaluate("__rr.quit()")
+        # canot pris en remorque : il suit avec sa propre inertie, relié par un cordage
+        await page.evaluate("__rr.play('wreck')"); await page.wait_for_timeout(600)
+        tow = await page.evaluate("new Promise(res => { const s = __rr.sim, p = s.survivors.find(x => x.raft); s.boat.x = p.x; s.boat.z = p.z + 1.5; s.boat.vf = 0; __rr.override = () => ({ thr: 1, steer: 0.4 }); setTimeout(() => res({ towed: s.survivors.filter(x => x.raft && x.state === 'towed').length, chain: s.chain.length, seats: s.seats.filter(Boolean).length }), 3500); })")
+        print('canot :', tow); assert tow['towed'] >= 1 and tow['seats'] == 0, 'les passagers du canot doivent être remorqués, pas embarqués'
+        await page.screenshot(path=f'{OUT}/canot-remorque.jpg', type='jpeg', quality=85); await page.evaluate("__rr.override = null; __rr.quit()")
+
         # Mobile émulé (ce n'est pas un téléphone réel) : écran des modes en portrait et en paysage
         for name, vp in (('portrait', {'width': 412, 'height': 915}), ('paysage', {'width': 915, 'height': 412})):
             m = await (await b.new_context(viewport=vp, has_touch=True, is_mobile=True, device_scale_factor=2)).new_page()

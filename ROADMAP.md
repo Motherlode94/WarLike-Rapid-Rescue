@@ -96,6 +96,15 @@ Ce niveau reprend le thème de glace prévu pour RR.14 (Arctique) ; la glace à 
 
 Reste à faire sur ces lots : équilibrage par des joueurs, mécaniques nouvelles dans les trois premiers niveaux, physique propre aux embarcations remorquées.
 
+## v0.10 — finitions (publié)
+
+| Lot | Contenu | État |
+| --- | --- | --- |
+| Certification | Assistant `?cert` : onze essais guidés, constats automatiques, rapport exportable | Outil fait. **Les essais eux-mêmes restent à faire sur de vrais appareils** |
+| Canots | Inertie propre et cordage à l'affichage | Fait. Pas de collision (replays préservés) |
+| RR.FIX | Balayage des à-coups sur 36 parties ; retour visuel et sonore du frottement | Aucun à-coup trouvé en simulation ; glissements le long des parois signalés au joueur |
+| Équilibrage | Relevé au pilote automatique, six niveaux × six bateaux × modes | Analyse faite, aucune règle modifiée |
+
 ## Calendrier événementiel (vision à long terme, rien de commencé)
 
 Chaque événement devient un niveau ou un ensemble de défis rangé dans « Événements saisonniers », disponible toute l'année une fois sorti. Aucun n'est lancé tant que le propriétaire ne l'a pas demandé.

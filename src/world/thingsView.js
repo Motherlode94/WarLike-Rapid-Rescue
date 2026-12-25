@@ -179,7 +179,23 @@ export function buildThings(sim, boatView, fx, quality) {
         const g = new THREE.Group(); cur.add(g);
         add(new THREE.BoxGeometry(1.9, 0.5, 3.4), std(0xff7a1a), 0, 0.05, 0, g); add(new THREE.BoxGeometry(1.5, 0.12, 3.0), std(0xf4f4f0), 0, 0.3, 0, g); add(new THREE.BoxGeometry(1.9, 0.14, 0.3), wood, 0, 0.36, 0, g);
         mergeStatic(g); const ps = th.survivors.map(i => sim.survivors[i]).filter(Boolean);
-        updaters.push(t => { const live = ps.filter(p => p.state === 'water' || p.state === 'towed'); g.visible = live.length > 0; if (!live.length) return; g.position.set(live.reduce((a, p) => a + p.x, 0) / live.length, Math.sin(t * 1.6 + th.x) * 0.06 - 0.1, live.reduce((a, p) => a + p.z, 0) / live.length); cur.userData.z = g.position.z; });
+        // Le canot a sa propre inertie à l'affichage : rappelé vers ses passagers par un ressort amorti, il déborde en virage,
+        // s'oriente selon sa route et roule. Aucun effet sur la simulation (ni collision, ni replay).
+        const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1, 4), std(0xe9d8a6)); rope.visible = false; cur.add(rope);
+        const st = { x: th.x, z: th.z, vx: 0, vz: 0, h: 0, roll: 0, on: false }, stern = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+        updaters.push((t, dt = 0.016) => {
+          const live = ps.filter(p => p.state === 'water' || p.state === 'towed'); g.visible = live.length > 0; rope.visible = false; if (!live.length) { st.on = false; return; }
+          const tw = live.filter(p => p.state === 'towed'), towed = tw.length > 0, src = towed ? tw : live;      // dès qu'un passager est en remorque, le canot le suit
+          const tx = src.reduce((a, p) => a + p.x, 0) / src.length, tz = src.reduce((a, p) => a + p.z, 0) / src.length, k = Math.min(dt, 0.05);
+          if (!st.on || !towed || Math.hypot(tx - st.x, tz - st.z) > 12) { st.x = tx; st.z = tz; st.vx = st.vz = 0; st.on = true; }
+          else {
+            const ax = (tx - st.x) * 26 - st.vx * 5.5, az = (tz - st.z) * 26 - st.vz * 5.5; st.vx += ax * k; st.vz += az * k; st.x += st.vx * k; st.z += st.vz * k;
+            const sp = Math.hypot(st.vx, st.vz); if (sp > 1) { let dh = Math.atan2(-st.vx, -st.vz) - st.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); st.h += dh * Math.min(1, k * 4); st.roll += ((ax * Math.cos(st.h) - az * Math.sin(st.h)) * 0.012 - st.roll) * Math.min(1, k * 5); }
+            boatView.sternWorld(stern); const dx = st.x - stern.x, dz = st.z - stern.z, len = Math.hypot(dx, dz);
+            if (len > 0.5 && len < 40) { rope.visible = true; rope.position.set((st.x + stern.x) / 2, 0.45, (st.z + stern.z) / 2); rope.scale.y = len; rope.quaternion.setFromUnitVectors(UP, stern.set(dx / len, 0, dz / len)); }
+          }
+          g.position.set(st.x, Math.sin(t * 1.6 + th.x) * 0.06 - 0.1, st.z); g.rotation.set(0, st.h, Math.max(-0.35, Math.min(0.35, st.roll))); cur.userData.z = st.z;
+        });
         break;
       }
       case 'key': {                                      // bouée de commande et passerelle où attend la personne coincée

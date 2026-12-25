@@ -24,6 +24,7 @@ import { createAudio } from '../audio/audio.js';
 import { loadSave, storeSave } from '../save/save.js';
 import { loadout, applyRewards, selectBoat } from '../save/profile.js';
 import { MODES } from '../missions/modes.js';
+import { createCert } from '../ui/cert.js';
 import { computeRewards } from '../progress/economy.js';
 import { createGarage, renderWallet } from '../ui/garage.js';
 import { createJournal, renderSecondary } from '../ui/journal.js';
@@ -211,6 +212,10 @@ export function startGame() {
   $('openJournal').addEventListener('click', () => { journal.open('missions'); menus.show('journal'); });
   $('closeJournal').addEventListener('click', () => menus.show('menu'));
   const courseUI = createCourseUI({ play, toast: t2 => hud.toast(t2), save: () => save, selectBoat: id => { selectBoat(save, id); persist(); } });
+  // Assistant de certification sur appareil réel : ?cert dans l'adresse, ou bouton dans les paramètres.
+  const cert = createCert({ stage, perf, runHeader: () => (recorder && recorder.steps && sim ? runHeader() : null) });
+  { const cb = document.createElement('button'); cb.className = 'go alt'; cb.id = 'openCert'; cb.textContent = 'Certifier cet appareil'; cb.addEventListener('click', () => cert.open()); const anchor = $('closeSettings'); anchor.parentElement.insertBefore(cb, anchor); }
+  if (query.has('cert')) cert.open();
   $('openCourse').addEventListener('click', () => { courseUI.open(); menus.show('custom'); });
   $('closeCourse').addEventListener('click', () => menus.show('menu'));
 
@@ -292,7 +297,7 @@ export function startGame() {
   addEventListener('keydown', e => { if (e.code === 'F3') { e.preventDefault(); perf.toggle(); } });
 
   // Les tests peuvent remplacer l'entrée du joueur (override), accélérer le temps (timeScale, maxSteps) et piloter les écrans.
-  const hook = window.__rr = { VERSION, SIM_VERSION, stage, save, replays, perf, override: null, timeScale: 1, maxSteps: undefined, clock,
+  const hook = window.__rr = { cert, VERSION, SIM_VERSION, stage, save, replays, perf, override: null, timeScale: 1, maxSteps: undefined, clock,
     get sim() { return sim; }, get state() { return state; }, get course() { return course; }, get rp() { return rp; }, get ghost() { return !!ghostPath; }, get lastReplay() { return lastReplay; }, get pending() { return pending; },
     play, quit, pause, resume, openGarage, closeGarage, garage, journal, watchReplay, closeReplay, importReplay, resumeRun, saveRun, seek: s => seek(s) };
 
@@ -300,7 +305,7 @@ export function startGame() {
   const prev = { x: 0, z: 0, h: 0 };
   function keepPrev() { const b = sim.boat; prev.x = b.x; prev.z = b.z; prev.h = b.h; for (const s of sim.chain) { s.px = s.x; s.pz = s.z; } }
 
-  let last = performance.now(), deltaT = 0;
+  let last = performance.now(), deltaT = 0, rubN = 0, rubRun = 0, rubT = -9;
   function frame(now) {
     const raw = Math.max(0, Math.min(0.25, (now - last) / 1000)); last = now;
     let steps = 0; const t0 = performance.now();
@@ -312,6 +317,8 @@ export function startGame() {
         for (let i = 0; i < n && state === 'play'; i++) {
           if (i === 0 || auto) { const inp = hook.override ? (auto ? hook.override(sim) : hook.override) : input.read(); tq = quantize(inp.thr); sq = quantize(inp.steer); q.thr = fromQ(tq); q.steer = fromQ(sq); }
           keepPrev(); recorder.push(tq, sq); stepSim(sim, q, SIM_DT); steps++; handleEvents();
+          // Frottement prolongé contre une berge ou un obstacle : gerbe et bruit, pour que le contact se voie (affichage seul).
+          { const fix = sim.boat.fixN || 0; if (fix < rubN) { rubN = fix; rubT = -9; } if (fix > rubN) { rubN = fix; if (++rubRun >= 6 && Math.abs(sim.time - rubT) > 0.35) { rubT = sim.time; if (!rp) audio.sfx('bump'); fx.splash(sim.boat.x, sim.boat.z, 4, 2); } } else rubRun = 0; }
           if (perf.on) { perf.notePen(sim.boat.pen); const jump = Math.hypot(sim.boat.x - prev.x, sim.boat.z - prev.z); if (jump > 1.2 && !sim.events.some(e => e.type === 'sector')) perf.anomaly('saut de position', { step: sim.step, jump: r2(jump), x: r2(sim.boat.x), z: r2(sim.boat.z), vf: r2(sim.boat.vf) }); }
           if (sim.state === 'done' || sim.state === 'sunk' || sim.state === 'failed') finish();
           else if (recorder.steps % 240 === 0) saveRun();

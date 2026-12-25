@@ -3,7 +3,7 @@
 Jeu de sauvetage nautique en 3D, autonome et Web-first : pilotez un bateau de secours dans un canyon, récupérez les naufragés (trois à bord, les suivants remorqués sur des bouées), évitez rochers, troncs et îlots, puis débarquez tout le monde dans les zones sûres.
 
 - **Jouer** : https://warlike-rapid-rescue.pages.dev/
-- **Version** : 0.9.1 — cinq niveaux principaux, un niveau saisonnier (règles de simulation n° 1, format de replay n° 2)
+- **Version** : 0.10.0 — cinq niveaux principaux, un niveau saisonnier (règles de simulation n° 1, format de replay n° 2)
 - **Plateformes** : Android, PC et tablette, à priorité égale (navigateur avec WebGL 2).
 - Indépendant de WarLike Engine. Aucun service payant, aucune étape de build.
 
@@ -22,6 +22,14 @@ Jeu de sauvetage nautique en 3D, autonome et Web-first : pilotez un bateau de se
 - Le poste de secours à mi-parcours débarque tout le monde et répare la coque une fois (+30 %).
 - Étoiles : 1 à partir de 9 sauvés, 2 à partir de 11, 3 pour les 14.
 - « Parcours aléatoire » génère un canyon différent à chaque partie (expérimental).
+
+## Finitions de la v0.10
+
+- **Assistant de certification sur appareil** : ajouter `?cert` à l'adresse, ou « Certifier cet appareil » dans les paramètres. Onze essais à dérouler sur un téléphone, une tablette ou un PC (niveaux, modes, tactile, rotation, interruption, installation, hors ligne, manette, replay, bancs de mesure, glissements du bateau). L'assistant relève seul ce que l'appareil permet de constater (écran, processeur graphique, toucher, rotation, retour d'arrière-plan, manette, lancement installé ou hors ligne) et exporte un rapport daté, avec les mesures et le journal de la partie. Il ne certifie rien à votre place : un essai n'est réussi que si vous le cochez.
+- **Canots remorqués** : le canot a maintenant sa propre inertie à l'écran (il déborde en virage, s'oriente selon sa route, roule) et un cordage le relie au bateau. C'est un effet d'affichage : il n'a toujours ni collision ni influence sur la partie, pour ne pas invalider les replays.
+- **Contact avec les berges** : un frottement prolongé contre une berge ou un obstacle produit une gerbe et un bruit, pour que le bateau qui « glisse » le long d'une paroi se voie et s'entende.
+- **Balayage des à-coups** (`node tools/scan-jitter.mjs`, résultats dans `docs/jitter-scan.json`) : 36 parties, 272 455 pas de simulation. Aucun saut de cap, une seule oscillation latérale brève ; en revanche 7 % des pas se passent au contact d'une paroi, avec des glissements continus de une à cinq secondes (jusqu'à quatorze secondes pour le bateau lourd devant une écluse du Port).
+- **Équilibrage** : relevé complet dans [docs/BALANCE.md](docs/BALANCE.md) ; aucune règle modifiée.
 
 ## Nouveaux environnements et secours diversifiés (v0.9)
 
@@ -251,13 +259,13 @@ L'état exact de chaque vérification, émulée ou physique, est dans [docs/CERT
 
 - **Port industriel en Intervention d'urgence** : le pilote automatique y échoue. La trace montre qu'il freine devant les grues et les piles puis passe à sept unités de la première personne sans la viser : c'est une faiblesse du pilote. Par construction, chaque compte à rebours (22 s, lancé à 80 unités) laisse le temps d'arriver à une vitesse moyenne de 8 unités par seconde, soit un tiers de la vitesse maximale, arrêt près d'un ouvrage compris. Aucun joueur ne l'a encore confirmé.
 - **Sauvetage intégral sur le Naufrage** : un appel de détresse manqué fait échouer la partie ; le pilote automatique n'y parvient pas.
-- **Remorquage des canots** : ce sont les passagers qui sont remorqués, le canot les accompagne à l'écran ; il n'a pas de physique propre.
+- **Remorquage des canots** : ce sont les passagers qui sont remorqués ; le canot a une inertie d'affichage, pas de collision.
 - **Équilibrage des deux niveaux** : réglé au pilote automatique seulement (7 à 12 personnes sauvées selon le bateau).
 - **Durée des tests** : `npm test` prend environ six minutes depuis que chaque niveau est joué par les six bateaux.
 
 - **Fjord de Noël** : réglé au pilote automatique seulement, qui le trouve plutôt facile (un choc en moyenne, quatre cadeaux sur six). Difficulté à ajuster après essais par des joueurs.
 
-- **Glissements ou à-coups du bateau signalés par un joueur : cause non identifiée.** Le défaut n'a pas été reproduit en simulation. Deux causes plausibles ont été traitées : en v0.6 le pas fixe avec rendu interpolé et l'hystérésis de la résolution dynamique ; en v0.7 l'alignement des berges et rochers affichés sur leur limite de collision réelle (le bateau pouvait buter sur une limite qu'on ne voyait pas). Le panneau de diagnostic et son export servent à trancher sur l'appareil concerné.
+- **Glissements du bateau signalés par un joueur.** Le balayage de la v0.10 ne trouve aucun à-coup dans la simulation, mais de longs glissements le long des parois : c'est le comportement voulu des collisions (le bateau glisse au lieu de rebondir), désormais signalé par une gerbe et un bruit. Si le défaut signalé est autre chose, il reste à reproduire sur l'appareil concerné, avec l'assistant de certification. Deux causes plausibles ont été traitées : en v0.6 le pas fixe avec rendu interpolé et l'hystérésis de la résolution dynamique ; en v0.7 l'alignement des berges et rochers affichés sur leur limite de collision réelle (le bateau pouvait buter sur une limite qu'on ne voyait pas). Le panneau de diagnostic et son export servent à trancher sur l'appareil concerné.
 - **Erreur « Error creating WebGL context » signalée une fois** : appareil et navigateur inconnus. Le jeu essaie désormais plusieurs configurations de contexte et explique l'échec ; la cause d'origine n'est pas établie.
 - **Équilibrage des modes** : durées, fuites et primes réglées avec le pilote automatique seulement. Le sauvetage intégral est volontairement difficile : le pilote automatique n'y parvient pas.
 - **Sauvetage infini** : pas de fantôme ; le record retenu est le score, le secteur atteint figure dans les statistiques.

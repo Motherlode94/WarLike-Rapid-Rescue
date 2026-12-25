@@ -1,4 +1,4 @@
-# RR.CERT.01 — État de la certification (v0.9)
+# RR.CERT.01 — État de la certification (v0.10)
 
 **Aucune plateforme n'est certifiée.** Tout ce qui suit a été vérifié par des tests automatisés sous Node et dans Chrome sans écran, avec un rendu logiciel. Aucun essai n'a été fait sur un téléphone, une tablette, une manette ou un écran tactile réels.
 
@@ -40,6 +40,10 @@ Trois niveaux de preuve, à ne pas confondre :
 | Appels de dessin et triangles, 3 niveaux × 3 profils | — | Mesurés avant et après (`docs/PERFORMANCE.md`) | Non relevés |
 | Mémoire | — | Non relevée | **Non mesurée** |
 | Déterminisme entre navigateurs (Chrome, Firefox, Safari) | V8 seulement | Chrome seulement | **Non testé** |
+
+## Assistant de certification (v0.10)
+
+Le protocole ci-dessous est intégré au jeu : `https://warlike-rapid-rescue.pages.dev/?cert`, ou « Certifier cet appareil » dans les paramètres. Il guide les essais, relève les constats automatiques et exporte un rapport à archiver. Tant qu'aucun rapport complet n'a été produit sur un appareil réel, la colonne « Physique » reste vide. L'assistant lui-même n'a été vérifié qu'en émulation.
 
 ## Protocole proposé pour les essais physiques
 

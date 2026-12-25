@@ -1,6 +1,6 @@
 // Service worker : met le jeu en cache pour l'installation PWA et le jeu hors ligne.
 // La liste ASSETS est vérifiée par tests/sim.test.mjs ; changer CACHE à chaque version.
-const CACHE = 'rapid-rescue-0.9.1';
+const CACHE = 'rapid-rescue-0.10.0';
 const ASSETS = [
   './',
   'index.html',
@@ -44,6 +44,7 @@ const ASSETS = [
   'src/three.js',
   'src/towing/towSim.js',
   'src/towing/towView.js',
+  'src/ui/cert.js',
   'src/ui/garage.js',
   'src/ui/hud.js',
   'src/ui/journal.js',
