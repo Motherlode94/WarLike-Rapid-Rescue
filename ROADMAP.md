@@ -122,6 +122,17 @@ Reste à faire sur ces lots : équilibrage par des joueurs, mécaniques nouvelle
 | RR.20 Carte de résultat | Image exportable ou partageable depuis l'écran de fin, sans mention de vérification serveur | Fait. Partage système non essayé sur téléphone réel |
 | RR.20 Comparaison | Deux replays rejoués côte à côte, écart au fil du parcours, verdict réservé aux rejeux confirmés | Fait. Graphique vérifié par le calcul seulement |
 
+## v0.13 — sauvetage sur les bâtiments, règles n° 2 (publié)
+
+| Lot | Contenu | État |
+| --- | --- | --- |
+| Retour joueur | Sauvetage sur les bâtiments : zone plus large, il suffit de ralentir, progression conservée ; cercle agrandi, faisceau, message d'aide | Fait. À confirmer par le joueur |
+| Versionnement | Règles n° 2 ; règles n° 1 conservées dans le moteur pour rejouer les anciens replays | Fait, testé sur les replays de la v0.6 |
+| Équilibrage | Une grue sur deux au Port en Intervention d'urgence ; cadeaux du Fjord à 10 pièces | Fait |
+| Visuel | Faisceau sur les personnes à sauver, vignette | Retouches limitées |
+
+Prochain lot : RR.19, simulation aquatique (courants variables, météo changeante).
+
 ## Calendrier événementiel (vision à long terme, rien de commencé)
 
 Chaque événement devient un niveau ou un ensemble de défis rangé dans « Événements saisonniers », disponible toute l'année une fois sorti. Aucun n'est lancé tant que le propriétaire ne l'a pas demandé.

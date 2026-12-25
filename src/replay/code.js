@@ -1,6 +1,6 @@
 // Codes de parcours : un texte court qui décrit un parcours (niveau, graine, difficulté,
 // modificateurs, version des règles, bateau imposé éventuel). Fonctions pures, sans serveur.
-import { SIM_VERSION } from '../core/config.js';
+import { SIM_VERSION, RULES_SUPPORTED } from '../core/config.js';
 import { LEVEL_ORDER } from '../world/levels.js';
 import { MODE_ORDER } from '../missions/modes.js';
 import { BOAT_ORDER } from '../boat/boats.js';
@@ -40,7 +40,7 @@ export function decodeCourse(text) {
   const boat = n % 7; n = Math.floor(n / 7); const mods = n % 8; n = Math.floor(n / 8); const d = n % 3; n = Math.floor(n / 3); const lvN = kind === 'R3' ? 16 : 4, level = n % lvN; n = Math.floor(n / lvN);
   let mode = 0, rules = n; if (kind !== 'RR') { mode = n % 8; rules = Math.floor(n / 8); if (mode >= MODE_ORDER.length) return bad('Mode de jeu inconnu.'); }
   if (kind === 'RR' && check(p) === chk && p.length !== 7) return bad('Code erroné : vérifiez la saisie.');
-  if (rules !== SIM_VERSION) return bad(`Ce code a été créé avec les règles n° ${rules} ; cette version du jeu utilise les règles n° ${SIM_VERSION}.`);
+  if (!RULES_SUPPORTED.includes(rules)) return bad(`Ce code a été créé avec les règles n° ${rules} ; cette version du jeu utilise les règles n° ${SIM_VERSION}.`);
   if (level >= LEVEL_ORDER.length || (kind === 'R3' && level < 4)) return bad('Niveau inconnu.');
   return { ok: true, course: { mode: 'custom', level: LEVEL_ORDER[level], seed, rules: { d, m: mods, mode: MODE_ORDER[mode] }, boat: boat ? BOAT_ORDER[boat - 1] : null } };
 }

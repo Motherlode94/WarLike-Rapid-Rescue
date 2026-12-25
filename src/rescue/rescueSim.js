@@ -11,6 +11,7 @@ export function makeSurvivors(world) {
   }));
 }
 
+export const HOLD_R = 9.5, HOLD_SPEED = 10;             // sauvetage sur un bâtiment, règles n° 2
 export function stepPickup(sim, dt) {
   const b = sim.boat; if (sim.fullCd > 0) sim.fullCd -= dt;
   for (const s of sim.survivors) {
@@ -29,7 +30,9 @@ export function stepPickup(sim, dt) {
     if (s.locked) continue;                                // sauvetage en deux étapes : la bouée de commande n'a pas été actionnée
     if (s.cd > 0) { s.cd -= dt; continue; }
     if (s.hold) {                                          // sur un toit : il faut s'arrêter à proximité
-      if (dist < 6.6 && Math.abs(b.vf) < 5) s.prog += dt / 1.1; else s.prog = Math.max(0, s.prog - dt * 0.8);
+      if (sim.rv >= 2) {                                   // règles n° 2 : zone large, il suffit de ralentir ; la progression ne se perd qu'en s'éloignant
+        if (dist < HOLD_R && Math.abs(b.vf) < HOLD_SPEED) s.prog += dt / 0.7; else if (dist > HOLD_R + 3) s.prog = Math.max(0, s.prog - dt * 0.5);
+      } else if (dist < 6.6 && Math.abs(b.vf) < 5) s.prog += dt / 1.1; else s.prog = Math.max(0, s.prog - dt * 0.8);
       if (s.prog < 1) continue;
     } else if (dist > CFG.PICKUP_R) continue;
     const seat = s.raft ? -1 : sim.seats.indexOf(null);    // les passagers d'un canot restent dans leur canot : toujours en remorque

@@ -1,16 +1,17 @@
-# RR.CERT.01 — État de la certification (v0.12)
+# RR.CERT.01 — État de la certification (v0.13)
 
 **Aucune plateforme n'est certifiée.** Tout ce qui suit a été vérifié par des tests automatisés sous Node et dans Chrome sans écran, avec un rendu logiciel. Aucun essai n'a été fait sur un téléphone, une tablette, une manette ou un écran tactile réels.
 
 Trois niveaux de preuve, à ne pas confondre :
 
-- **Automatisé** : `npm test` (41 tests de simulation, sans navigateur).
+- **Automatisé** : `npm test` (42 tests de simulation, sans navigateur).
 - **Émulé** : `python3 tests/browser-smoke.py` et `python3 tests/browser-modes.py` (Chrome sans écran, rendu logiciel SwiftShader, écrans tactiles et tailles de téléphone simulés).
 - **Physique** : essai par une personne sur un appareil réel. **Colonne vide partout pour l'instant.**
 
 | Vérification | Automatisé | Émulé | Physique |
 | --- | --- | --- | --- |
 | Trois niveaux × six bateaux terminés | Oui, pilote automatique (18 parties) | Trois niveaux joués en entier, deux bateaux | Non testé |
+| Règles n° 2 : sauvetage sur les bâtiments (v0.13) | Oui : passages à différentes vitesses et distances, règles n° 1 inchangées, replay v0.6 de la Ville toujours vérifié | Suites navigateur rejouées | **Ressenti à confirmer par un joueur** |
 | Carte de résultat et comparaison de replays (v0.12) | Comparaison : oui (écarts, symétrie, replay falsifié) | Image produite et téléchargée ; comparaison ouverte depuis la liste | **Non testé** : partage système sur téléphone |
 | Campagne (v0.11) | Oui : quinze missions jouées au pilote automatique, étoiles, déblocage, paiement unique, migration | Écran, chapitres verrouillés, une mission jouée en entier, étoiles enregistrées | Non testé |
 | Port industriel et Naufrage en haute mer (v0.9) | Oui : mécaniques une à une, six bateaux au pilote automatique, replays vérifiés, codes R3, migration | Une partie complète par niveau, captures, écran des modes | Non testé |

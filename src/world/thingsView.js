@@ -59,10 +59,12 @@ export function buildThings(sim, boatView, fx, quality) {
         add(new THREE.BoxGeometry(0.5, 0.9, 0.5), std(0x7a3a2a), 1.0, 1.5, -1.0, g);
         add(new THREE.BoxGeometry(1.6, 0.12, 1.6), std(0x8c8c8c), 0, 1.42, 0, g);                 // palier où attend le naufragé
         }
-        const zone = flat(new THREE.RingGeometry(6.3, 6.6, 40), glow(0xffe14d, 0.7), th.x, 0.14, th.z);
-        const fill = flat(new THREE.CircleGeometry(6.3, 40), glow(0x3ddc84, 0.3), th.x, 0.13, th.z);
+        const zr = sim.rv >= 2 ? 9.5 : 6.6;                 // zone de sauvetage : large avec les règles n° 2
+        const zone = flat(new THREE.RingGeometry(zr - 0.45, zr, 48), glow(0xffe14d, 0.8), th.x, 0.14, th.z);
+        const fill = flat(new THREE.CircleGeometry(zr - 0.45, 48), glow(0x3ddc84, 0.38), th.x, 0.13, th.z);
+        const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 16, 8, 1, true), glow(0xffe14d, 0.22)); beam.position.set(th.x, 9.5, th.z); beam.renderOrder = 6; cur.add(beam);
         const s = sim.survivors[th.survivor] || { state: 'gone', prog: 0 };   // en intervention d'urgence, la personne peut ne pas faire partie des huit retenues
-        updaters.push(() => { const on = s.state === 'water'; zone.visible = on; fill.visible = on && s.prog > 0.02; fill.scale.setScalar(Math.max(0.01, s.prog)); });
+        updaters.push(t => { const on = s.state === 'water'; zone.visible = beam.visible = on; zone.material.opacity = 0.55 + 0.3 * Math.sin(t * 4); fill.visible = on && s.prog > 0.02; fill.scale.setScalar(Math.max(0.01, Math.min(1, s.prog))); });
         break;
       }
       case 'gate': {

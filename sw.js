@@ -1,6 +1,6 @@
 // Service worker : met le jeu en cache pour l'installation PWA et le jeu hors ligne.
 // La liste ASSETS est vérifiée par tests/sim.test.mjs ; changer CACHE à chaque version.
-const CACHE = 'rapid-rescue-0.12.0';
+const CACHE = 'rapid-rescue-0.13.0';
 const ASSETS = [
   './',
   'index.html',

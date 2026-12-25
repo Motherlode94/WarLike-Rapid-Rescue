@@ -1,7 +1,7 @@
 // Enregistrement et rejeu déterministes. Une partie est entièrement décrite par son
 // en-tête (parcours, règles, bateau, améliorations, version de simulation) et par la
 // suite des commandes, une par pas de simulation. Fonctions pures.
-import { SIM_VERSION, RULES_SUPPORTED, VERSION, clamp } from '../core/config.js';
+import { SIM_VERSION, RULES_SUPPORTED, VERSION, clamp, keyRules } from '../core/config.js';
 import { MODES } from '../missions/modes.js';
 import { SIM_DT } from '../core/clock.js';
 import { createSim, stepSim } from '../core/sim.js';
@@ -55,9 +55,9 @@ export function decodeInputs(str) {
   return runs;
 }
 
-export const courseKey = c => `${c.level}:${c.seed}:${c.rules.d}:${c.rules.m}:r${SIM_VERSION}` + (c.rules.mode && c.rules.mode !== 'arcade' ? ':' + c.rules.mode : '');   // clé inchangée pour l'Arcade
+export const courseKey = c => `${c.level}:${c.seed}:${c.rules.d}:${c.rules.m}:r${keyRules(c.level)}` + (c.rules.mode && c.rules.mode !== 'arcade' ? ':' + c.rules.mode : '');   // clé inchangée pour l'Arcade
 export const sameCourse = (a, b) => !!a && !!b && courseKey(a) === courseKey(b);
-export function simFromHeader(h) { return createSim(h.course.seed, h.course.level, { boat: h.boat, upgrades: h.upgrades }, h.course.rules); }
+export function simFromHeader(h) { return createSim(h.course.seed, h.course.level, { boat: h.boat, upgrades: h.upgrades }, { ...h.course.rules, rv: h.sim }); }
 
 // Empreinte de l'état : sert à vérifier qu'un rejeu aboutit exactement à la même partie.
 export function stateHash(sim) {
@@ -72,7 +72,7 @@ export function stateHash(sim) {
 export function makeReplay(sim, recorder, course, date) {
   const r = computeResult(sim);
   return {
-    format: REPLAY_FORMAT, v: REPLAY_VERSION, sim: SIM_VERSION, game: VERSION, date: date.toISOString().slice(0, 16),
+    format: REPLAY_FORMAT, v: REPLAY_VERSION, sim: sim.rv, game: VERSION, date: date.toISOString().slice(0, 16),
     course: { mode: course.mode, level: course.level, seed: course.seed, rules: { d: course.rules.d, m: course.rules.m, mode: sim.mode }, boat: course.boat || null },
     boat: sim.spec.id, upgrades: { ...NO_UPGRADES, ...sim.loadout.upgrades }, steps: recorder.steps, inputs: encodeInputs(recorder.runs),
     result: { score: r.score, saved: r.saved, stars: r.stars, time: Math.round(r.time * 10) / 10, hull: r.hull, sunk: r.sunk, failed: !!r.failed, sector: r.sector || 0 }, hash: stateHash(sim),

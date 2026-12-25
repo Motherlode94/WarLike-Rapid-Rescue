@@ -28,7 +28,7 @@ export function computeRewards(r, sim) {
     return { lines, coins: total(), xp: r.saved * 10 + r.sector * 60 };
   }
   if (m !== 'arcade') {
-    add(people(r.saved), r.saved * 10); add('Animaux sauvés', r.dogs * 25); add(gifts(r.gifts), r.gifts * 15);
+    add(people(r.saved), r.saved * 10); add('Animaux sauvés', r.dogs * 25); add(gifts(r.gifts), r.gifts * 10);
     if (r.success) {
       if (m === 'time') { add('Chrono battu', 60); add(`Temps restant : ${Math.floor(r.timeLeft)} s`, Math.floor(r.timeLeft)); }
       else if (m === 'survival') { add('Survie réussie', 60); add(`Coque restante : ${r.hull} %`, r.hull * 0.5); }
@@ -40,7 +40,7 @@ export function computeRewards(r, sim) {
   }
   add(`${r.saved} personne${r.saved > 1 ? 's' : ''} sauvée${r.saved > 1 ? 's' : ''}`, r.saved * 10);
   add(`${r.dogs} animal${r.dogs > 1 ? 'aux' : ''} sauvé${r.dogs > 1 ? 's' : ''}`, r.dogs * 25);
-  add(gifts(r.gifts), r.gifts * 15);
+  add(gifts(r.gifts), r.gifts * 10);
   if (!r.sunk) {
     add('Mission réussie', r.success ? 50 : 0);
     add(`${r.stars} étoile${r.stars > 1 ? 's' : ''}`, r.stars * 30);

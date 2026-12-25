@@ -25,6 +25,7 @@ import { loadSave, storeSave } from '../save/save.js';
 import { loadout, applyRewards, selectBoat } from '../save/profile.js';
 import { MODES } from '../missions/modes.js';
 import { createCert } from '../ui/cert.js';
+import { HOLD_R, HOLD_SPEED } from '../rescue/rescueSim.js';
 import { missionForCourse, awardCampaign } from '../missions/campaign.js';
 import { createCampaignUI } from '../ui/campaignUI.js';
 import { BOATS } from '../boat/boats.js';
@@ -315,7 +316,9 @@ export function startGame() {
   const prev = { x: 0, z: 0, h: 0 };
   function keepPrev() { const b = sim.boat; prev.x = b.x; prev.z = b.z; prev.h = b.h; for (const s of sim.chain) { s.px = s.x; s.pz = s.z; } }
 
-  let last = performance.now(), deltaT = 0, rubN = 0, rubRun = 0, rubT = -9;
+  let last = performance.now(), deltaT = 0, rubN = 0, rubRun = 0, rubT = -9, holdHintT = -9;
+  // Vignette : assombrit légèrement les bords de l'image pour recentrer le regard (simple calque, sans coût de rendu 3D).
+  { const vg = document.createElement('div'); vg.id = 'vignette'; vg.style.cssText = 'position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 55%,rgba(0,0,0,0) 52%,rgba(4,14,22,.42) 100%)'; stage.renderer.domElement.after(vg); }
   function frame(now) {
     const raw = Math.max(0, Math.min(0.25, (now - last) / 1000)); last = now;
     let steps = 0; const t0 = performance.now();
@@ -329,6 +332,8 @@ export function startGame() {
           keepPrev(); recorder.push(tq, sq); stepSim(sim, q, SIM_DT); steps++; handleEvents();
           // Frottement prolongé contre une berge ou un obstacle : gerbe et bruit, pour que le contact se voie (affichage seul).
           { const fix = sim.boat.fixN || 0; if (fix < rubN) { rubN = fix; rubT = -9; } if (fix > rubN) { rubN = fix; if (++rubRun >= 6 && Math.abs(sim.time - rubT) > 0.35) { rubT = sim.time; if (!rp) audio.sfx('bump'); fx.splash(sim.boat.x, sim.boat.z, 4, 2); } } else rubRun = 0; }
+          if (sim.time < holdHintT) holdHintT = -9;
+          if (sim.rv >= 2 && !rp && sim.time - holdHintT > 3.5) for (const s of sim.survivors) if (s.hold && s.state === 'water' && Math.abs(sim.boat.vf) >= HOLD_SPEED && Math.hypot(s.x - sim.boat.x, s.z - sim.boat.z) < HOLD_R) { holdHintT = sim.time; hud.toast('Ralentissez dans le cercle jaune : la personne descend du bâtiment'); break; }
           if (perf.on) { perf.notePen(sim.boat.pen); const jump = Math.hypot(sim.boat.x - prev.x, sim.boat.z - prev.z); if (jump > 1.2 && !sim.events.some(e => e.type === 'sector')) perf.anomaly('saut de position', { step: sim.step, jump: r2(jump), x: r2(sim.boat.x), z: r2(sim.boat.z), vf: r2(sim.boat.vf) }); }
           if (sim.state === 'done' || sim.state === 'sunk' || sim.state === 'failed') finish();
           else if (recorder.steps % 240 === 0) saveRun();

@@ -1,6 +1,6 @@
 // Simulation complète d'une partie, sans aucune dépendance au rendu ni au DOM.
 // main.js l'anime ; tests/ la pilote directement.
-import { CFG } from './config.js';
+import { CFG, SIM_VERSION, RULES_SUPPORTED } from './config.js';
 import { makeTrack } from '../world/track.js';
 import { generateWorld } from '../world/worldgen.js';
 import { makeBoat, stepBoat } from '../boat/boatSim.js';
@@ -19,11 +19,12 @@ const DAMAGE = [0.7, 1, 1.4], CURRENT = [0.85, 1, 1.2];
 export function createSim(seed = CFG.CLASSIC_SEED, levelId = 'canyon', loadout = null, rules = null) {
   const level = LEVELS[levelId] || LEVELS.canyon, spec = boatStats(loadout && loadout.boat, loadout && loadout.upgrades);
   rules = { d: 1, m: 0, mode: 'arcade', ...rules }; if (!MODES[rules.mode]) rules.mode = 'arcade';
+  const rv = RULES_SUPPORTED.includes(rules.rv) ? rules.rv : SIM_VERSION; delete rules.rv;      // version des règles : celle du replay rejoué, sinon la version courante
   spec.hull /= DAMAGE[rules.d] * (rules.m & 2 ? 2 : 1);
   const track = makeTrack(seed, level.track || null), world = generateWorld(track, seed, level);
   const curMul = CURRENT[rules.d] * (rules.m & 1 ? 1.5 : 1);
   if (curMul !== 1) { const base = track.current; track.current = z => base(z) * curMul; }
-  const sim = {
+  const sim = { rv,
     seed, level, spec, rules, mode: rules.mode, baseHull: spec.hull, step: 0, loadout: { boat: spec.id, upgrades: { ...(loadout && loadout.upgrades) } }, track, world, fullCd: 0, stats: { hits: 0, bumps: 0, lost: 0, towed: 0, gates: 0, waves: 0, jumps: 0, shocks: 0 }, seen: {}, time: 0, state: 'play', finishT: 0, saved: 0, events: [],
     colliders: world.circles.concat(world.dyn), bonus: 0, combo: 0, dogs: 0, gifts: 0, waves: [], waveT: 6,
     boat: makeBoat(track, spec), survivors: makeSurvivors(world), chain: [], seats: new Array(spec.seats).fill(null),

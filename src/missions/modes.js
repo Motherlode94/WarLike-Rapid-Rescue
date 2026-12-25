@@ -34,6 +34,8 @@ export function setupMode(sim) {
       if (th.survivors) th.survivors = th.survivors.map(i => sim.survivors.indexOf(before[i])).filter(i => i >= 0);
       if (th.type === 'key') th.taken = true;              // pas de sauvetage en deux étapes sous compte à rebours
     }
+    // Règles n° 2 : au Port, une grue sur deux est à l'arrêt en Intervention d'urgence.
+    if (sim.rv >= 2) { let k = 0; sim.world.things = sim.world.things.filter(th => !(th.type === 'bolt' && th.crane) || k++ % 2 === 0); }
     sim.objective = 6;
   } else if (m === 'endless') sim.objective = 0;
   if (m !== 'arcade') { const base = sim.track.current; sim.track.current = z => base(z) * sim.curMul; }      // le courant peut évoluer (secteurs)

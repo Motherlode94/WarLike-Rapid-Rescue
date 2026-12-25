@@ -486,7 +486,7 @@ test('fantômes : trajectoire interpolée, écart de temps, parcours compatibles
     assert.equal(ghostAt(a.path, a.steps + 100), null);
     assert.ok(Math.abs(ghostDelta(a.path, 1201, ghostAt(a.path, 1201).z)) < 0.6); assert.ok(ghostDelta(a.path, 1801, ghostAt(a.path, 1201).z) > 5);
   }
-  assert.ok(courseKey(levelCourse('canyon')).endsWith('r' + SIM_VERSION));
+  assert.ok(courseKey(levelCourse('canyon')).endsWith('r1'));      // niveau inchangé par les règles n° 2 : sa clé ne change pas
 });
 
 test('codes de parcours : aller-retour, règles, refus des codes invalides', () => {
@@ -512,7 +512,7 @@ const mkMode = (mode, level = 'canyon', boat = 'zodiac') => createSim(LEVELS[lev
 const fixtures = JSON.parse(readFileSync(new URL('./fixtures/replays-v0.6.json', import.meta.url), 'utf8'));
 
 test('compatibilité : les replays et codes de la v0.6 restent valides et vérifiés (règles n° 1)', () => {
-  assert.deepEqual(RULES_SUPPORTED, [1]); assert.equal(REPLAY_VERSION, 2);
+  assert.deepEqual(RULES_SUPPORTED, [1, 2]); assert.equal(REPLAY_VERSION, 2);
   for (const k in fixtures) {
     const old = fixtures[k]; assert.equal(old.v, 1); assert.equal(old.course.rules.mode, undefined);
     const mig = migrateReplay(old); assert.equal(mig.v, 2); assert.equal(mig.course.rules.mode, 'arcade'); assert.equal(mig.inputs, old.inputs); assert.equal(mig.hash, old.hash); assert.equal(old.v, 1, 'la migration ne modifie pas le fichier d\'origine');
@@ -520,8 +520,8 @@ test('compatibilité : les replays et codes de la v0.6 restent valides et vérif
     assert.equal(a.result.score, old.result.score); assert.equal(courseKey(mig.course), courseKey({ ...old.course, rules: { ...old.course.rules } }), 'la clé des meilleurs parcours Arcade ne doit pas changer');
   }
   const codes = JSON.parse(readFileSync(new URL('./fixtures/codes-v0.6.json', import.meta.url), 'utf8'));
-  for (const [code, c] of codes) { const d = decodeCourse(code); assert.ok(d.ok, code); assert.deepEqual(d.course, { ...c, rules: { ...c.rules, mode: 'arcade' } }); assert.equal(encodeCourse(d.course), code, 'un parcours Arcade garde son code v0.6'); }
-  const future = { ...fixtures.canyon, sim: 2 }, v = validateReplay(future), an = analyzeReplay(future);
+  for (const [code, c] of codes) { const d = decodeCourse(code); assert.ok(d.ok, code); assert.deepEqual(d.course, { ...c, rules: { ...c.rules, mode: 'arcade' } }); assert.deepEqual(decodeCourse(encodeCourse(d.course)).course, d.course, 'un code v0.6 se relit, et le code réémis désigne le même parcours'); }
+  const future = { ...fixtures.canyon, sim: 99 }, v = validateReplay(future), an = analyzeReplay(future);
   assert.equal(v.ok, false); assert.ok(v.rulesMismatch); assert.deepEqual(v.stored, fixtures.canyon.result); assert.equal(an.ok, false); assert.equal(an.verified, undefined, 'un replay de règles inconnues n\'est jamais présenté comme vérifié');
   assert.equal(validateReplay({ ...fixtures.canyon, v: 3 }).ok, false);
 });
@@ -634,7 +634,7 @@ test('extension de Noël : niveau jouable par les six bateaux, cadeaux, récompe
     const { sim, replay } = recordBotRun(course, boat), r = computeResult(sim);
     assert.equal(sim.state, 'done', `${boat} : arrivée non atteinte`); assert.ok(r.saved >= 6, `${boat} : ${r.saved} sauvés`); assert.ok(r.gifts >= 1 && r.gifts <= 6);
     assert.ok(analyzeReplay(replay).ok, `${boat} : replay non vérifié`);
-    const rw = computeRewards(r, sim), line = rw.lines.find(l => /cadeau/.test(l.label)); assert.equal(line.coins, r.gifts * 15);
+    const rw = computeRewards(r, sim), line = rw.lines.find(l => /cadeau/.test(l.label)); assert.equal(line.coins, r.gifts * 10);
   }
   // un cadeau : compté une fois, prime de score, sans effet hors du niveau
   const g = types('gift')[0], before = fresh.bonus; fresh.boat.x = g.x; fresh.boat.z = g.z + 1; stepSim(fresh, { steer: 0, throttle: 0 }, SIM_DT); stepSim(fresh, { steer: 0, throttle: 0 }, SIM_DT);
@@ -757,4 +757,29 @@ test('comparaison de replays (v0.12) : mêmes parcours, écart au fil du parcour
   // un replay trafiqué : la comparaison reste lisible mais ne désigne pas de vainqueur
   const forged = JSON.parse(JSON.stringify(b)); forged.result.score += 5000; const f = compareReplays(a, forged); assert.ok(f.ok && !f.bothVerified && !f.b.verified); assert.equal(f.winner, null); assert.equal(f.b.score, b.result.score, 'le score affiché est celui du rejeu, pas celui déclaré');
   assert.equal(compareReplays(a, { v: 99 }).ok, false);
+});
+
+test('règles n° 2 (v0.13) : sauvetage sur les bâtiments tolérant, règles n° 1 conservées pour les anciens replays', async () => {
+  const { keyRules, RULES_CHANGED_V2 } = await import('../src/core/config.js'), { HOLD_R, HOLD_SPEED } = await import('../src/rescue/rescueSim.js'), { computeRewards } = await import('../src/progress/economy.js');
+  assert.equal(SIM_VERSION, 2); assert.deepEqual(RULES_SUPPORTED, [1, 2]); assert.equal(createSim(94, 'canyon').rv, 2); assert.equal(createSim(94, 'canyon', undefined, { rv: 1 }).rv, 1); assert.equal(createSim(94, 'canyon', undefined, { rv: 7 }).rv, 2);
+  // passage devant un toit sans s'arrêter : impossible avec les règles 1 au-dessus de 5 u/s, possible avec les règles 2 en dessous de 10 u/s
+  const pass = (rv, speed, lateral) => { const sim = createSim(LEVELS.city.seed, 'city', undefined, { d: 1, m: 0, mode: 'arcade', rv }), s = sim.survivors.find(x => x.hold), b = sim.boat, side = Math.sign(sim.track.cx(s.z) - s.x) || 1;
+    for (let z = s.z + 16; z > s.z - 16; z -= speed / 60) { b.x = s.x + side * lateral; b.z = z; b.vf = speed; b.vx = 0; b.vz = -speed; stepSim(sim, { steer: 0, throttle: 0 }, SIM_DT); } return s.state !== 'water'; };
+  assert.equal(pass(1, 4, 5), true); assert.equal(pass(1, 8, 5), false, 'règles 1 inchangées'); assert.equal(pass(2, 8, 5), true); assert.equal(pass(2, 8, 8), true, 'zone large'); assert.equal(pass(2, 9.5, 6), true);
+  assert.equal(pass(2, 14, 5), false, 'à pleine vitesse, il faut toujours ralentir'); assert.equal(pass(2, 8, 12), false, 'hors de la zone'); assert.ok(HOLD_R > 6.6 && HOLD_SPEED > 5);
+  // la progression ne retombe pas dès qu'on dépasse la vitesse, seulement en s'éloignant
+  const sim = createSim(LEVELS.city.seed, 'city'), s = sim.survivors.find(x => x.hold), b = sim.boat, hold = (dx, vf, n) => { for (let i = 0; i < n; i++) { b.x = s.x + dx; b.z = s.z; b.vf = vf; b.vx = 0; b.vz = -vf; stepSim(sim, { steer: 0, throttle: 0 }, SIM_DT); } };
+  hold(6, 3, 20); const p1 = s.prog; assert.ok(p1 > 0.3 && p1 < 1); hold(6, 15, 30); assert.equal(s.prog, p1, 'trop vite dans la zone : progression gardée'); hold(30, 3, 30); assert.ok(s.prog < p1, 'loin : la progression redescend');
+  // un replay enregistré avec les règles 1 est rejoué avec les règles 1, et le reste : mêmes empreintes que la v0.6
+  const old = fixtures.city || Object.values(fixtures).find(r => r.course.level === 'city'); assert.equal(old.sim, 1); const a = analyzeReplay(old); assert.ok(a.ok && a.verified, 'replay v0.6 de la Ville inondée');
+  const asV2 = JSON.parse(JSON.stringify(old)); asV2.sim = 2; assert.equal(analyzeReplay(asV2).verified, false, 'le même fichier déclaré en règles 2 ne se vérifie plus : les règles diffèrent bien sur ce niveau');
+  // une partie jouée aujourd'hui porte les règles 2 ; clés des meilleurs parcours inchangées hors des niveaux modifiés
+  const run = recordBotRun({ mode: 'city', level: 'city', seed: LEVELS.city.seed, rules: { ...DEFAULT_RULES }, boat: null }, 'zodiac'); assert.equal(run.replay.sim, 2); assert.ok(analyzeReplay(run.replay).verified);
+  assert.deepEqual(RULES_CHANGED_V2, ['city', 'noel', 'port']); assert.equal(keyRules('canyon'), 1); assert.equal(keyRules('city'), 2);
+  assert.match(courseKey({ level: 'canyon', seed: 94, rules: DEFAULT_RULES }), /:r1$/); assert.match(courseKey({ level: 'city', seed: 2101, rules: DEFAULT_RULES }), /:r2$/);
+  // Port en Intervention d'urgence : une grue sur deux à l'arrêt avec les règles 2, toutes avec les règles 1
+  const cranes = rv => createSim(LEVELS.port.seed, 'port', undefined, { d: 1, m: 0, mode: 'urgent', rv }).world.things.filter(t => t.type === 'bolt' && t.crane).length; assert.equal(cranes(1), 7); assert.equal(cranes(2), 4);
+  assert.equal(createSim(LEVELS.port.seed, 'port').world.things.filter(t => t.type === 'bolt' && t.crane).length, 7, 'Arcade inchangé');
+  // cadeaux du Fjord : 10 pièces, score inchangé
+  const noel = recordBotRun({ mode: 'noel', level: 'noel', seed: LEVELS.noel.seed, rules: { ...DEFAULT_RULES }, boat: null }, 'zodiac'), r = computeResult(noel.sim); assert.equal(computeRewards(r, noel.sim).lines.find(l => /cadeau/.test(l.label)).coins, r.gifts * 10);
 });

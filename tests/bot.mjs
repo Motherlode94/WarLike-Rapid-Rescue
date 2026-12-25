@@ -9,7 +9,8 @@ export function botInput(sim, mem) {
   let target = null;
   for (const s of sim.survivors) {
     if (s.state !== 'water' || s.cd > 0) continue;
-    if (s.hold && Math.hypot(s.x - b.x, s.z - b.z) < 6.3 && !(mem.stuck > 0)) return { thr: b.vf > 1.5 ? -1 : b.vf < -1.5 ? 1 : 0, steer: 0 };   // à l'arrêt près du toit
+    if (sim.rv >= 2) { if (s.hold && s.state === 'water' && Math.hypot(s.x - b.x, s.z - b.z) < 9.2 && b.vf > 7.5 && !(mem.stuck > 0)) return { thr: -1, steer: 0 }; }   // règles n° 2 : il suffit de ralentir dans la zone
+    else if (s.hold && Math.hypot(s.x - b.x, s.z - b.z) < 6.3 && !(mem.stuck > 0)) return { thr: b.vf > 1.5 ? -1 : b.vf < -1.5 ? 1 : 0, steer: 0 };   // à l'arrêt près du toit
     if (s.z < b.z - 3 && s.z > b.z - 50 && (!target || s.z > target.z)) target = s;
   }
   if (target) { tx = target.hold ? target.x + Math.sign(t.cx(target.z) - target.x) * 4.6 : target.x; tz = target.z; }

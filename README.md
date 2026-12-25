@@ -3,7 +3,7 @@
 Jeu de sauvetage nautique en 3D, autonome et Web-first : pilotez un bateau de secours dans un canyon, récupérez les naufragés (trois à bord, les suivants remorqués sur des bouées), évitez rochers, troncs et îlots, puis débarquez tout le monde dans les zones sûres.
 
 - **Jouer** : https://warlike-rapid-rescue.pages.dev/
-- **Version** : 0.12.0 — campagne, replays enrichis, cinq niveaux principaux, un niveau saisonnier (règles de simulation n° 1, format de replay n° 2)
+- **Version** : 0.13.0 — campagne, replays enrichis, cinq niveaux principaux, un niveau saisonnier (règles de simulation n° 2, règles n° 1 conservées pour les anciens replays ; format de replay n° 2)
 - **Plateformes** : Android, PC et tablette, à priorité égale (navigateur avec WebGL 2).
 - Indépendant de WarLike Engine. Aucun service payant, aucune étape de build.
 
@@ -22,6 +22,25 @@ Jeu de sauvetage nautique en 3D, autonome et Web-first : pilotez un bateau de se
 - Le poste de secours à mi-parcours débarque tout le monde et répare la coque une fois (+30 %).
 - Étoiles : 1 à partir de 9 sauvés, 2 à partir de 11, 3 pour les 14.
 - « Parcours aléatoire » génère un canyon différent à chaque partie (expérimental).
+
+## Sauvetage sur les bâtiments et règles n° 2 (v0.13)
+
+Retour d'un joueur : sauver les personnes réfugiées sur un bâtiment ne marchait pas à tous les coups. La règle exigeait de passer sous 5 unités par seconde à moins de 6,6 unités pendant 1,1 seconde, alors que le courant emporte le bateau à 2 unités par seconde au moins, et la progression retombait au moindre écart.
+
+| | Règles n° 1 | Règles n° 2 |
+| --- | --- | --- |
+| Distance | moins de 6,6 unités | moins de 9,5 unités |
+| Vitesse | moins de 5 u/s (presque à l'arrêt) | moins de 10 u/s (il suffit de ralentir) |
+| Durée | 1,1 s | 0,7 s |
+| Si l'on sort des conditions | la progression retombe aussitôt | elle est gardée tant qu'on reste à moins de 12,5 unités |
+
+En pratique, un passage à 8 u/s à cinq unités du bâtiment échouait toujours ; il réussit maintenant. À pleine vitesse, il faut toujours ralentir. Le cercle jaune au sol est agrandi, pulse, se remplit en vert, et un message « Ralentissez dans le cercle jaune » apparaît si l'on y passe trop vite.
+
+**Compatibilité.** Ce changement modifie le déroulement des parties sur la Ville inondée, le Fjord de Noël et le Port industriel. Les règles n° 1 restent dans le moteur : un replay enregistré avec elles est rejoué avec elles et reste vérifiable (les replays de référence de la v0.6 le prouvent à chaque `npm test`). Sur ces trois niveaux, les anciens meilleurs parcours ne servent plus de fantôme ni de record à battre, mais restent consultables ; sur les autres niveaux, rien ne change. Les anciens codes de parcours restent valables.
+
+Deux réglages d'équilibrage accompagnent cette version : au Port en Intervention d'urgence, une grue sur deux est à l'arrêt (règles n° 2) ; les cadeaux du Fjord de Noël rapportent 10 pièces au lieu de 15 (le score est inchangé, donc sans effet sur les replays).
+
+Retouches visuelles : faisceau lumineux au-dessus des personnes à sauver sur un bâtiment, léger assombrissement des bords de l'image.
 
 ## Replays enrichis (v0.12)
 
@@ -241,7 +260,7 @@ npm run serve        # python3 -m http.server 8080, puis http://localhost:8080
 ## Tests
 
 ```
-npm test                                   # simulation : 41 tests, sans dépendance (environ sept minutes)
+npm test                                   # simulation : 42 tests, sans dépendance (environ sept minutes)
 python3 tests/browser-smoke.py             # navigateur : nécessite Playwright (Python) et Chrome
 python3 tests/browser-modes.py             # navigateur, v0.7 : modes, contexte WebGL, diagnostic
 python3 tools/perf-matrix.py sortie.json   # relevé graphique, trois niveaux × trois profils
